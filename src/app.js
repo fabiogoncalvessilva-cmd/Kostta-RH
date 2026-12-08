@@ -760,7 +760,8 @@ function dlgTurno(id){
   ${t.base?'<p class="mut" style="font-size:14px">Este é um dos três turnos principais: dá para mudar o nome e a sigla, mas não a linha de cobertura.</p>':''}
   <p class="mut" style="font-size:14px">Quem não trabalha no domingo não precisa de turno próprio: no cadastro do colaborador, escolha "Não trabalha domingo" em Rodízio de domingo.</p>
   ${id?`<p class="mut" style="font-size:14px">Usado em ${uso.length} ${uso.length===1?'horário':'horários'}.</p>`:''}
-  ${acts(id&&!t.base&&!uso.length?'<button class="btn ghost left" data-act="deltur" data-edit>Excluir</button>':'')}`);
+  ${id&&!t.base&&uso.length?`<div class="fg"><label class="full">Ao excluir, passar ${uso.length===1?'o horário':'os '+uso.length+' horários'} para o turno${sel('tdest',S.turnos.filter(x=>x.id!==id&&x.papel===t.papel).map(x=>[x.id,x.nome]),'t'+t.papel)}</label></div>`:''}
+  ${acts(id&&!t.base?'<button class="btn ghost left" data-act="deltur" data-edit>Excluir turno</button>':'')}`);
   onOk=()=>{const nome=val('nome'),sigla=(val('sg')||nome[0]||'').toUpperCase().slice(0,3);if(!nome)return 'Informe o nome do turno.';
     if(['FS','FC','FD','FA','AT','FE','FER','DES'].includes(sigla))return 'Essa sigla já é usada para folgas e ausências. Escolha outra.';
     if(S.turnos.some(x=>x.id!==id&&x.nome.toLowerCase()===nome.toLowerCase()))return 'Já existe um turno com esse nome.';
@@ -895,7 +896,7 @@ document.addEventListener('click',e=>{
   else if(a==='orgpadrao'){orgPadrao(S.loja);log('Criou o organograma padrão da '+loja().nome);save();render();toast('Estrutura padrão criada. Edite as funções e os titulares.')}
   else if(a==='delorg'){const oid=onOk&&onOk.id,x=S.org.find(o=>o.id===oid);if(x){S.org.filter(o=>o.pai===oid).forEach(o=>o.pai=x.pai);S.org=S.org.filter(o=>o.id!==oid);log(`Excluiu a função ${x.cargo} do organograma`)}save();close();render();toast('Função excluída. Quem respondia a ela passou para o nível acima.')}
   else if(a==='tur')dlgTurno(id);
-  else if(a==='deltur'){const tid=onOk&&onOk.id,x=TUR(tid);if(x&&!x.base){S.turnos=S.turnos.filter(t=>t.id!==tid);log(`Excluiu o turno ${x.nome}`)}save();close();render();toast('Turno excluído.')}
+  else if(a==='deltur'){const tid=onOk&&onOk.id,x=TUR(tid);if(x&&!x.base){const dsel=dlg.querySelector('#tdest'),dest=TUR(dsel?dsel.value:'t'+x.papel)||TUR('t'+x.papel),us=S.horarios.filter(h=>h.turnoId===tid);if(!confirma(b,us.length?`Confirmar? ${us.length} ${us.length===1?'horário passa':'horários passam'} para ${dest.nome}`:'Confirmar exclusão?'))return;us.forEach(h=>{h.turnoId=dest.id;h.turno=dest.papel});S.turnos=S.turnos.filter(t=>t.id!==tid);syncTurnos();syncH();log(`Excluiu o turno ${x.nome}`+(us.length?` e passou ${us.length} ${us.length===1?'horário':'horários'} para ${dest.nome}`:''))}save();close();render();toast('Turno excluído.')}
   else if(a==='usr')dlgUsr(id);
   else if(a==='hor')dlgHor(id);
   else if(a==='delhor'){const hid=onOk&&onOk.id;const x=HOR(hid);S.horarios=S.horarios.filter(h=>h.id!==hid);x&&log(`Excluiu o horário ${x.nome}`);save();close();render();toast('Horário excluído.')}
