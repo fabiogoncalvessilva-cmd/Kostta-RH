@@ -4,7 +4,7 @@ const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const DOWL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const TURNO={A:'Abertura',I:'Intermediário',F:'Fechamento'};
-const ROD={FA:'Feminino A',FB:'Feminino B',MA:'Masculino A',MB:'Masculino B',MC:'Masculino C'};
+const ROD={FA:'Feminino A',FB:'Feminino B',MA:'Masculino A',MB:'Masculino B',MC:'Masculino C',ND:'Não trabalha domingo'};
 const PAPEL={A:'Abertura',I:'Intermediário',F:'Fechamento'};
 const LBL={A:'Abertura',I:'Intermediário',F:'Fechamento',FS:'Folga semanal',FC:'Folga compensatória',FD:'Folga de domingo',FA:'Falta',AT:'Atestado',FE:'Férias',FER:'Feriado com loja fechada (folga)',DES:'Fim da experiência (não renovado)'};
 const NA={A:'na abertura',I:'no intermediário',F:'no fechamento'};const NA0={...NA};
@@ -116,6 +116,7 @@ const ativos=sid=>S.func.filter(f=>f.setorId===sid&&f.status==='ativo');
 const ferOf=k=>S.fer.find(x=>x.data===k&&x.tipo!=='Evento da loja'&&(x.lojas==='all'||x.lojas===S.loja));
 const TS=s=>['A','I','F'].filter(t=>s.h[t]&&(s.h[t].sem||s.h[t].dom));
 function worksSun(f,sun){
+  if(f.rod==='ND')return false;
   const k=Math.round((sun-parse(S.ref))/864e5/7);
   const m2=((k%2)+2)%2,m3=((k%3)+3)%3;
   return {FA:m2===0,FB:m2===1,MA:m3!==2,MB:m3!==1,MC:m3!==0}[f.rod];
@@ -272,7 +273,7 @@ function folgaFixa(s){
 function reforco(s){
   const ds=monthDays(UI.mes),antes=gapsOf(s,ds).length,passos=[];let atual=antes;
   for(let i=0;i<3&&atual>0;i++){let best=null;
-    for(const t of TS(s))for(const rod of Object.keys(ROD))for(let fs=1;fs<=6;fs++){const fc=((fs+1)%6)+1;
+    for(const t of TS(s))for(const rod of Object.keys(ROD).filter(r=>r!=='ND'))for(let fs=1;fs<=6;fs++){const fc=((fs+1)%6)+1;
       const v={id:'virt'+i,lojaId:S.loja,setorId:s.id,nome:'NOVA PESSOA',fs,fc,rod,tSem:t,tDom:t,pri:null,status:'ativo'};
       S.func.push(v);const g=gapsOf(s,ds).length;S.func.pop();
       if(!best||g<best.g)best={v,g,txt:`1 pessoa ${NA[t]}, folga semanal ${DOWL[fs].toLowerCase()}, compensatória ${DOWL[fc].toLowerCase()}, rodízio ${ROD[rod]}`}}
@@ -546,7 +547,7 @@ V.funcionarios=()=>{
   return `<div class="head"><div><h1>Colaboradores de ${esc(loja().nome)}</h1><p>Cadastro com folgas, rodízio de domingo e turnos. A prioridade 1 ou 2 vale para intermediários: o 1 cobre a abertura e o 2 o fechamento.</p></div>
   <div class="ctl"><input type="text" id="busca" placeholder="Buscar por nome" value="${esc(UI.busca)}" aria-label="Buscar por nome"><select id="ffs" aria-label="Filtrar setor">${optSet(UI.fsetor,'Todos os setores')}</select><a class="btn ghost" href="#quarentena">Desligados</a><button class="btn" data-act="func" data-edit>Novo colaborador</button></div></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Setor</th><th>Folga semanal</th><th>Compensatória</th><th>Rodízio</th><th>Turno semana</th><th>Turno domingo</th><th>Prioridade</th><th>Experiência</th><th></th></tr></thead><tbody>
-  ${fs.map(f=>`<tr><td data-l="Nome"><b>${esc(f.nome)}</b><br><span class="mut nw" style="font-size:13px">mat. ${esc(f.mat)}</span></td><td data-l="Setor">${esc(setor(f.setorId)?.nome)}</td><td data-l="Folga semanal">${DOWL[f.fs]}</td><td data-l="Compensatória">${DOWL[f.fc]}</td><td data-l="Rodízio" class="nw">${ROD[f.rod].replace('Feminino','Fem.').replace('Masculino','Masc.')}</td><td data-l="Turno semana"><span class="tag t-${f.tSem}">${esc(turNome(HOR(f.hSem))||TURNO[f.tSem])}</span>${HOR(f.hSem)?`<br><span class="mut nw" style="font-size:13px">${esc(fmtH(HOR(f.hSem).sem))}</span>`:''}</td><td data-l="Turno domingo"><span class="tag t-${f.tDom}">${esc(turNome(HOR(f.hDom))||TURNO[f.tDom])}</span>${HOR(f.hDom)?`<br><span class="mut nw" style="font-size:13px">${esc(fmtH(HOR(f.hDom).dom||HOR(f.hDom).sem))}</span>`:''}</td><td data-l="Prioridade">${f.pri?'Interm. '+f.pri:'—'}</td><td data-l="Experiência">${(()=>{const e=expInfo(f);return e?(UI.perfil==='editor'?`<span class="tag ${urg(e).cls}">${e.dec==='nao'?'Sai em ':e.etapa+' dias em '}${br(e.venc)}</span>`:`<span class="mut">Em experiência</span>`):'<span class="mut">Efetivado</span>'})()}</td><td class="nw" data-l=""><button class="link" data-act="func" data-id="${f.id}" data-edit>Editar</button> &nbsp; <button class="link" data-act="desl" data-id="${f.id}" data-edit>Desligar</button></td></tr>`).join('')||'<tr><td colspan="10" class="mut">Nenhum funcionário encontrado.</td></tr>'}
+  ${fs.map(f=>`<tr><td data-l="Nome"><b>${esc(f.nome)}</b><br><span class="mut nw" style="font-size:13px">mat. ${esc(f.mat)}</span></td><td data-l="Setor">${esc(setor(f.setorId)?.nome)}</td><td data-l="Folga semanal">${DOWL[f.fs]}</td><td data-l="Compensatória">${DOWL[f.fc]}</td><td data-l="Rodízio" class="nw">${f.rod==='ND'?'Sem domingo':ROD[f.rod].replace('Feminino','Fem.').replace('Masculino','Masc.')}</td><td data-l="Turno semana"><span class="tag t-${f.tSem}">${esc(turNome(HOR(f.hSem))||TURNO[f.tSem])}</span>${HOR(f.hSem)?`<br><span class="mut nw" style="font-size:13px">${esc(fmtH(HOR(f.hSem).sem))}</span>`:''}</td><td data-l="Turno domingo">${f.rod==='ND'?'<span class="mut">Não trabalha</span>':`<span class="tag t-${f.tDom}">${esc(turNome(HOR(f.hDom))||TURNO[f.tDom])}</span>${HOR(f.hDom)?`<br><span class="mut nw" style="font-size:13px">${esc(fmtH(HOR(f.hDom).dom||HOR(f.hDom).sem))}</span>`:''}`}</td><td data-l="Prioridade">${f.pri?'Interm. '+f.pri:'—'}</td><td data-l="Experiência">${(()=>{const e=expInfo(f);return e?(UI.perfil==='editor'?`<span class="tag ${urg(e).cls}">${e.dec==='nao'?'Sai em ':e.etapa+' dias em '}${br(e.venc)}</span>`:`<span class="mut">Em experiência</span>`):'<span class="mut">Efetivado</span>'})()}</td><td class="nw" data-l=""><button class="link" data-act="func" data-id="${f.id}" data-edit>Editar</button> &nbsp; <button class="link" data-act="desl" data-id="${f.id}" data-edit>Desligar</button></td></tr>`).join('')||'<tr><td colspan="10" class="mut">Nenhum funcionário encontrado.</td></tr>'}
   </tbody></table></div>
   ${(()=>{const xs=expLista();return xs.length&&UI.perfil==='editor'?`<section style="margin-top:32px"><h2>Período de experiência</h2><p class="mut" style="margin:4px 0 0">Prazo de 30 dias para renovar e 90 dias para efetivar. O aviso sobe de nível conforme o prazo chega: atenção com 15 dias, urgente com 10 e crítico com 7. Quem pode sair já entra na conta da escala do mês. Só o editor vê estes avisos.</p><ul class="list exp">${xs.map(([f,e])=>expItem(f,e)).join('')}</ul></section>`:''})()}`;
 };
@@ -698,16 +699,20 @@ function dlgFunc(id,pre){
   <label class="full">Nome<input type="text" id="nome" value="${esc(f.nome)}"></label>
   <label>Matrícula<input type="text" id="mat" value="${esc(f.mat)}"></label><label>Admissão<input type="date" id="adm" value="${f.adm}"></label>
   <label>Setor${sel('set',setoresL().map(s=>[s.id,s.nome]),f.setorId)}</label><label>Rodízio de domingo${sel('rod',Object.entries(ROD),f.rod)}</label>
-  <label>Folga semanal${sel('fs',days6,f.fs)}</label><label>Folga compensatória${sel('fc',days6,f.fc)}</label>
-  <label>Horário de seg. a sáb.${selHor('hsem',f.setorId,f.hSem||(setor(f.setorId)?.hor||{})[f.tSem],'sem')}</label><label>Horário no domingo${selHor('hdom',f.setorId,f.hDom||(setor(f.setorId)?.hor||{})[f.tDom],'dom')}</label>
+  <label>Folga semanal${sel('fs',days6,f.fs)}</label><label id="lfc">Folga compensatória${sel('fc',days6,f.fc)}</label>
+  <label>Horário de seg. a sáb.${selHor('hsem',f.setorId,f.hSem||(setor(f.setorId)?.hor||{})[f.tSem],'sem')}</label><label id="lhdom">Horário no domingo${selHor('hdom',f.setorId,f.hDom||(setor(f.setorId)?.hor||{})[f.tDom],'dom')}</label>
+  <p class="full mut" id="ndnota" style="font-size:13px;margin:-4px 0 0">Não trabalha domingo: fica fora do rodízio, o domingo é sempre folga (FD) e não há folga compensatória. Vale com qualquer horário.</p>
   <label class="full">Prioridade entre intermediários${sel('pri',[['','Sem prioridade'],[1,'1: cobre a abertura primeiro'],[2,'2: cobre o fechamento primeiro']],f.pri||'')}</label>
   <fieldset><legend>Período de experiência</legend><div class="fg"><label>Prazo de 30 dias${sel('e30',[['pendente','Pendente'],['renovado','Renovado'],['nao','Não renovar']],ex.d30)}</label><label>Prazo de 90 dias${sel('e90',[['pendente','Pendente'],['efetivado','Efetivado'],['nao','Não efetivar']],ex.d90)}</label></div><p class="mut" style="font-size:13px;margin:8px 0 0">Vencimentos calculados pela admissão: 30 dias em ${br(addD(parse(f.adm),29))} e 90 dias em ${br(addD(parse(f.adm),89))}.</p></fieldset>
   ${cand?`<fieldset><legend>Do processo seletivo</legend><p style="margin:0 0 6px;font-size:14px">Origem: ${esc(cand.origem)} · ${cand.ent.length} ${cand.ent.length===1?'entrevista':'entrevistas'}</p><ul class="ents">${cand.ent.map(x=>`<li>${br(x.data)} · ${esc(x.tipo)} · ${esc(x.quem)}${x.nota?` · nota ${x.nota}`:''}<small>${esc(x.parecer||x.res)}</small></li>`).join('')}</ul></fieldset>`:''}</div>${acts()}`);
   onOk=()=>{const o={nome:val('nome').toUpperCase(),mat:val('mat'),adm:val('adm')||TK,setorId:val('set'),rod:val('rod'),fs:+val('fs'),fc:+val('fc'),hSem:val('hsem'),hDom:val('hdom'),tSem:(HOR(val('hsem'))||{}).turno,tDom:(HOR(val('hdom'))||{}).turno,pri:val('pri')?+val('pri'):null,exp:{d30:val('e30'),d90:val('e90')}};
+    if(o.rod==='ND'){o.hDom=o.hSem;o.tDom=o.tSem;o.fc=f.fc&&f.fc!==o.fs?f.fc:(o.fs%6)+1}
     if(!o.nome)return 'Informe o nome.';if(o.fs===o.fc)return 'Escolha dois dias de folga diferentes.';if(!o.setorId)return 'Cadastre um setor antes.';if(!o.hSem||!o.hDom)return 'Escolha os horários. Se a lista estiver vazia, cadastre o horário no quadro de horários e ligue o turno ao setor.';
     if(o.exp.d90==='efetivado'&&o.exp.d30==='pendente')o.exp.d30='renovado';
     if(id)Object.assign(f,o);else{const nid=uid();S.func.push({id:nid,lojaId:S.loja,status:'ativo',cand:f.cand,...o});const c=S.cand.find(x=>x.id===f.cand);if(c){c.etapa='Admitido';c.funcId=nid}}
     log(`${id?'Editou':'Cadastrou'} o funcionário ${o.nome}`);return true};
+  const ndSync=()=>{const nd=val('rod')==='ND';['lfc','lhdom'].forEach(x=>document.getElementById(x).style.display=nd?'none':'');document.getElementById('ndnota').style.display=nd?'':'none'};
+  document.getElementById('rod').addEventListener('change',ndSync);ndSync();
 }
 function dlgDesl(id){
   const f=S.func.find(x=>x.id===id);
@@ -753,6 +758,7 @@ function dlgTurno(id){
   <label>Nome<input type="text" id="nome" value="${esc(t.nome)}" placeholder="Ex.: Madrugada"></label><label>Sigla na escala<input type="text" id="sg" maxlength="3" value="${esc(t.sigla)}" placeholder="Ex.: M"></label>
   <label class="full">Conta na cobertura de${t.base?`<input type="text" value="${PAPEL[t.papel]}" disabled>`:sel('pp',[['A','Abertura'],['I','Intermediário'],['F','Fechamento']],t.papel)}</label></div>
   ${t.base?'<p class="mut" style="font-size:14px">Este é um dos três turnos principais: dá para mudar o nome e a sigla, mas não a linha de cobertura.</p>':''}
+  <p class="mut" style="font-size:14px">Quem não trabalha no domingo não precisa de turno próprio: no cadastro do colaborador, escolha "Não trabalha domingo" em Rodízio de domingo.</p>
   ${id?`<p class="mut" style="font-size:14px">Usado em ${uso.length} ${uso.length===1?'horário':'horários'}.</p>`:''}
   ${acts(id&&!t.base&&!uso.length?'<button class="btn ghost left" data-act="deltur" data-edit>Excluir</button>':'')}`);
   onOk=()=>{const nome=val('nome'),sigla=(val('sg')||nome[0]||'').toUpperCase().slice(0,3);if(!nome)return 'Informe o nome do turno.';
