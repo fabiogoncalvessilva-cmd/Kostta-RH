@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<title>Escala de Trabalho Kostta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#painel"><img src="/icons/icon-192.png" alt="RH Mercado Kostta"><span>Escala de Trabalho<small>RH Mercado Kostta</small></span></a>
+    <label for="selLoja">Loja <select id="selLoja"></select></label>
+    <label for="selPerfil">Perfil <select id="selPerfil"><option value="editor">Gerente de RH (editor)</option><option value="diretoria">Diretoria (leitura)</option><option value="gerente">Gerente da Loja 03 (leitura)</option></select></label>
+    <button class="menuBtn" id="menuBtn" aria-expanded="false" aria-controls="tabs">Menu</button>
+  </div>
+  <div class="navrow"><nav class="wrap menu" id="tabs" aria-label="Menu principal">
+    <div class="grp" data-g="cad"><button class="gbtn" type="button" aria-haspopup="true">Cadastros e ajustes</button><div class="sub">
+      <a href="#candidatos">Candidatos</a><a href="#funcionarios">Colaboradores</a><a href="#lojas">Lojas</a><a href="#setores">Setores</a><a href="#horarios">Quadro de horários</a><a href="#organograma">Organograma <small>funções</small></a><a href="#feriados">Calendário <small>feriados e eventos</small></a><a href="#perfis">Perfis <small>níveis de acesso</small></a></div></div>
+    <a href="#painel">Painel</a>
+    <div class="grp" data-g="esc"><button class="gbtn" type="button" aria-haspopup="true">Escalas</button><div class="sub">
+      <a href="#escala">Escala do mês</a><a href="#relatorio">Remanejamento</a><a href="#entrega">Entrega</a></div></div>
+    <span class="crumb" id="crumb"></span>
+  </nav></div>
+</header>
+<main class="wrap" id="main"></main>
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<footer class="foot"><div class="wrap"><b>App 0.16 · 08/12/2026</b><span>Versão instalável. Até o banco na nuvem ficar pronto, os dados ficam neste aparelho: use Baixar cópia e Carregar cópia para levar os cadastros.</span><button class="link" data-act="dados" data-edit>Zerar ou restaurar dados</button></div></footer>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>
