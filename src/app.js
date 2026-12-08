@@ -1,4 +1,5 @@
 import './style.css';
+import * as nuvem from './nuvem.js';
 {
 const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const DOWL=['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
@@ -69,9 +70,10 @@ function seed(){
   S.loja='l3';seedExp(S);S.cand=seedCand();
   return S;
 }
-let S;
-try{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}
-if(!S||!S.lojas)S=seed();
+let S;const NV=await nuvem.iniciar(()=>seed());let NV_US=null;
+if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-escala-v1'))||{}).loja}catch(e){}}
+else{try{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}
+if(!S||!S.lojas)S=seed();}
 const norm=()=>{if(!S.cand){S.cand=seedCand();seedExp(S)}S.contatos=S.contatos||{dir:{nome:'Diretoria',zap:''}};S.lojas.forEach(l=>{l.ger=l.ger||{nome:'Gerência '+l.nome,zap:''}});S.he=S.he||{};S.aj=S.aj||{};S.ajustes=S.ajustes||[];S.versoes=S.versoes||[];migrarHorarios();if(!S.org){S.org=[];S.lojas.forEach(l=>orgPadrao(l.id))}if(!S.evSeed){S.evSeed=1;if(S.lojas.some(l=>l.id==='l3'))S.fer.push({id:uid(),data:'2026-12-14',nome:'Inventário anual',tipo:'Evento da loja',lojas:'l3',fechada:false,hor:{A:'',I:'',F:''},obs:'Contagem após o fechamento; reforço no fechamento'})}S.usuarios=S.usuarios||[{id:'u1',nome:'Fábio',email:'rh@kostta.example',nivel:'rh',lojas:'all'},{id:'u2',nome:'Diretoria Kostta',email:'diretoria@kostta.example',nivel:'dir',lojas:'all'},...S.lojas.map((l,i)=>({id:'u'+(3+i),nome:'Gerência '+l.nome,email:'gerencia'+(l.cod||i)+'@kostta.example',nivel:'ger',lojas:l.id}))]};norm();
 let VER=0;
 const UI={modo:'setor',colab:'',perfil:'editor',mes:new Date(TODAY.getFullYear(),TODAY.getMonth(),1),setor:'',dia:TK,busca:'',fsetor:''};
@@ -99,16 +101,19 @@ const horaF=(f,s,t,d,fe)=>{const sun=d.getDay()===0,H=HOR(sun?f.hDom:f.hSem);if(
 const MQ=matchMedia('(max-width:760px)');
 const isRO=()=>UI.perfil!=='editor'||MQ.matches;
 const PERF={editor:{nome:'Gerente de RH',msg:'Gerente de RH (editor): altera escalas, cadastros e perfis de todas as lojas.'},diretoria:{nome:'Diretoria',msg:'Diretoria: consulta todas as lojas e relatórios, sem alterar.'},gerente:{nome:'Gerente de loja',msg:'Gerente da Loja 03: consulta a própria loja, sem alterar.'}};
-const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};
+const nvUsuarios=()=>{if(NV&&NV_US)S.usuarios=NV_US.slice()};
+if(NV){NV_US=S.usuarios;UI.perfil=NV.perfil;if(NV.acesso.nivel==='ger'&&NV.acesso.loja_id)S.loja=NV.acesso.loja_id;if(!S.lojas.some(l=>l.id===S.loja))S.loja=S.lojas[0]&&S.lojas[0].id;
+  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}VER++;render()})}
 let UNDO=[],SNAP=null,DIRTY=0;
 const save=()=>{VER++;if(!DIRTY)persist()};
 const foto=()=>JSON.stringify({occ:S.occ,he:S.he,aj:S.aj,ajustes:S.ajustes,hist:S.hist,func:S.func,versoes:S.versoes});
 const antes=()=>{const x=foto();if(!DIRTY)SNAP=x;UNDO.push(x);DIRTY++};
 const restaurar=x=>{Object.assign(S,JSON.parse(x));VER++};
-const log=m=>{S.hist.unshift({t:stamp(),u:'Fábio',m});save()};
+const log=m=>{S.hist.unshift({t:stamp(),u:(NV&&(NV.acesso.nome||NV.acesso.email))||'Fábio',m});save()};
 
 /* ---------- regras ---------- */
-const visLojas=()=>{if(UI.perfil!=='gerente')return S.lojas;const v=S.lojas.filter(l=>l.id==='l3');return v.length?v:S.lojas.slice(0,1)};
+const visLojas=()=>{if(UI.perfil!=='gerente')return S.lojas;const v=S.lojas.filter(l=>l.id===(NV&&NV.acesso.loja_id||'l3'));return v.length?v:S.lojas.slice(0,1)};
 const loja=()=>S.lojas.find(l=>l.id===S.loja)||S.lojas[0];
 const setoresL=()=>S.setores.filter(s=>s.lojaId===S.loja);
 const setor=id=>S.setores.find(s=>s.id===id);
@@ -824,6 +829,7 @@ MQ.addEventListener('change',()=>render());
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);if(DIRTY&&location.hash!=='#escala')toast('Há alterações não salvas na escala. Volte à Escala 5×2 para salvar.')});
 $('#selLoja').addEventListener('change',e=>{S.loja=e.target.value;UI.setor='';UI.fsetor='';save();render()});
 $('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});
+if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class="nv-user">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class="link" id="nvSair">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}
 main.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fsetor'){UI.setor=t.value;UI.colab='';render()}
@@ -831,7 +837,7 @@ main.addEventListener('change',e=>{
   else if(t.id==='ffs'){UI.fsetor=t.value;render()}
   else if(t.id==='dia'&&t.value){UI.dia=t.value;render()}
 });
-document.addEventListener('change',e=>{if(!['impfile','impfile2'].includes(e.target.id)||!e.target.files[0])return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x||!Array.isArray(x.lojas)||!Array.isArray(x.func))throw 0;S=x;norm();novoInicio();persist();VER++;close();location.hash=S.lojas.length?'painel':'lojas';render();toast('Cópia carregada.')}catch(err){const m='Arquivo inválido: use uma cópia baixada por este protótipo.';$('#err')?$('#err').textContent=m:toast(m)}};r.readAsText(e.target.files[0]);e.target.value=''});
+document.addEventListener('change',e=>{if(!['impfile','impfile2'].includes(e.target.id)||!e.target.files[0])return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x||!Array.isArray(x.lojas)||!Array.isArray(x.func))throw 0;S=x;norm();nvUsuarios();novoInicio();persist();VER++;close();location.hash=S.lojas.length?'painel':'lojas';render();toast('Cópia carregada.')}catch(err){const m='Arquivo inválido: use uma cópia baixada por este protótipo.';$('#err')?$('#err').textContent=m:toast(m)}};r.readAsText(e.target.files[0]);e.target.value=''});
 dlg.addEventListener('change',e=>{if(e.target.id==='set'&&dlg.querySelector('#hsem')){for(const [k,w] of [['hsem','sem'],['hdom','dom']]){const o=dlg.querySelector('#'+k);o.outerHTML=selHor(k,e.target.value,'',w)}}});
 dlg.addEventListener('input',e=>{if(e.target.id==='ztxt')dlg.querySelectorAll('#zbtn').forEach(a=>{a.href=zapLink(e.target.value)})});
 main.addEventListener('input',e=>{if(e.target.id==='busca'){UI.busca=e.target.value;const p=e.target.selectionStart;render();const b=$('#busca');b.focus();b.setSelectionRange(p,p)}});
@@ -873,12 +879,12 @@ document.addEventListener('click',e=>{
   else if(a==='finalizar'){close();if(DIRTY){toast('Salve as alterações antes de finalizar.');dlgSalvar(dlgFinal)}else dlgFinal()}
   else if(a==='ok'&&onOk){const r=onOk();if(r===true){save();close();render();toast(DIRTY?'Alteração feita. Salve quando terminar de revisar.':'Alteração salva e registrada no histórico.')}else $('#err').textContent=r||''}
   else if(a==='delfer'){const fid=onOk&&onOk.id;const x=S.fer.find(f=>f.id===fid);S.fer=S.fer.filter(f=>f.id!==fid);x&&log(`Excluiu o feriado ${x.nome}`);save();close();render();toast('Feriado excluído.')}
-  else if(a==='reset'){if(dlg.contains(b)&&!confirma(b,'Confirmar: restaurar exemplo'))return;S=seed();norm();novoInicio();persist();VER++;close();location.hash='painel';render();toast('Dados de exemplo restaurados.')}
+  else if(a==='reset'){if(dlg.contains(b)&&!confirma(b,'Confirmar: restaurar exemplo'))return;S=seed();norm();nvUsuarios();novoInicio();persist();VER++;close();location.hash='painel';render();toast('Dados de exemplo restaurados.')}
   else if(a==='dados'&&!ro)dlgDados();
   else if(a==='exportar'){const nome='kostta-escala-'+TK+'.json',txt=JSON.stringify(S,null,1);
     (DL?DL.save({filename:nome,data:txt}).then(()=>toast('Cópia baixada. Use "Carregar cópia" para voltar a ela.'),()=>toast('Download cancelado.')):Promise.resolve(baixar(nome,txt)))}
   else if(a==='zerar'&&!ro){if(!confirma(b,'Confirmar: apagar tudo'))return;const fer=$('#kfer').checked?S.fer:[];const dir=S.contatos&&S.contatos.dir;
-    S={lojas:[],setores:[],horarios:[],org:[],func:[],occ:{},ref:S.ref||'2026-12-06',hist:[],fer,cand:[],loja:'',contatos:{dir:dir||{nome:'Diretoria'}}};norm();novoInicio();
+    S={lojas:[],setores:[],horarios:[],org:[],func:[],occ:{},ref:S.ref||'2026-12-06',hist:[],fer,cand:[],loja:'',contatos:{dir:dir||{nome:'Diretoria'}}};norm();nvUsuarios();novoInicio();
     S.hist.unshift({t:stamp(),u:'Fábio',m:'Zerou os dados do protótipo'});persist();VER++;close();location.hash='lojas';render();toast('Dados zerados. Cadastre a primeira loja.')}
   else if((a==='dzfunc'||a==='dzloja')&&!ro){const lid=$('#dl').value,l=S.lojas.find(x=>x.id===lid);if(!l)return;
     if(!confirma(b,a==='dzloja'?'Confirmar: excluir '+l.nome:'Confirmar: tirar funcionários'))return;

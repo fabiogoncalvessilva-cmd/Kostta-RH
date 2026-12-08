@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Gera src/app.js a partir do protótipo (arquivo .html) e liga o banco na nuvem.
+
+Uso: python3 tools/sincronizar-prototipo.py caminho/escala-kostta-vN.html
+Cada ajuste abaixo procura um trecho exato do protótipo; se o protótipo mudar
+esse trecho, o script para e avisa, em vez de gerar um app quebrado.
+"""
+import re, sys, pathlib
+
+src = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
+m = re.search(r'<script>\n(\{\n.*\n\})\n</script>', src, re.S)
+if not m:
+    sys.exit('Não achei o bloco de script do protótipo.')
+js = m.group(1)
+
+def troca(antes, depois, vezes=1):
+    global js
+    n = js.count(antes)
+    if n != vezes:
+        sys.exit(f'Trecho encontrado {n} vez(es), esperado {vezes}:\n{antes}')
+    js = js.replace(antes, depois)
+
+# 1. Abrir pela nuvem (login, leitura, importação); sem nuvem configurada, segue como antes.
+troca("let S;\ntry{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();",
+      "let S;const NV=await nuvem.iniciar(()=>seed());let NV_US=null;\n"
+      "if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-escala-v1'))||{}).loja}catch(e){}}\n"
+      "else{try{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();}")
+
+# 2. Gravar na nuvem junto com a cópia local.
+troca("const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}};",
+      "const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};\n"
+      "const nvUsuarios=()=>{if(NV&&NV_US)S.usuarios=NV_US.slice()};\n"
+      "if(NV){NV_US=S.usuarios;UI.perfil=NV.perfil;if(NV.acesso.nivel==='ger'&&NV.acesso.loja_id)S.loja=NV.acesso.loja_id;if(!S.lojas.some(l=>l.id===S.loja))S.loja=S.lojas[0]&&S.lojas[0].id;\n"
+      "  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}VER++;render()})}")
+
+# 3. Carregar cópia, zerar e restaurar exemplo não mexem nos acessos de quem entra no app.
+troca("norm();novoInicio();", "norm();nvUsuarios();novoInicio();", 3)
+
+# 4. Histórico com o nome de quem alterou.
+troca("const log=m=>{S.hist.unshift({t:stamp(),u:'Fábio',m});save()};",
+      "const log=m=>{S.hist.unshift({t:stamp(),u:(NV&&(NV.acesso.nome||NV.acesso.email))||'Fábio',m});save()};")
+
+# 5. Gerente de loja: a loja vem do acesso.
+troca("const v=S.lojas.filter(l=>l.id==='l3');", "const v=S.lojas.filter(l=>l.id===(NV&&NV.acesso.loja_id||'l3'));")
+
+# 6. Perfil vem do login: troca a caixa de perfil pelo nome e o botão Sair.
+troca("$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});",
+      "$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});\n"
+      "if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class=\"nv-user\">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class=\"link\" id=\"nvSair\">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}")
+
+out = "import './style.css';\nimport * as nuvem from './nuvem.js';\n" + js + "\n"
+pathlib.Path(__file__).resolve().parent.parent.joinpath('src/app.js').write_text(out, encoding='utf-8')
+print('src/app.js gerado.')

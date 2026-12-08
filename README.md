@@ -10,11 +10,23 @@ npm run dev      # desenvolvimento
 npm run build    # gera a pasta dist para publicar
 ```
 
-## Estado atual (0.16)
+## Estado atual (0.18)
 
-- Mesmo conteúdo do protótipo v15, agora como app instalável, com ícone e funcionamento offline.
-- Os dados ainda ficam no aparelho (localStorage, chave `kostta-escala-v1`). A cópia `.json` baixada em qualquer versão do protótipo carrega aqui sem perdas.
-- Próximo passo: banco no Supabase (`supabase/001_schema.sql`), login por pessoa e importação da cópia da v15 (`supabase/IMPORTACAO.md`).
+- Mesmo conteúdo do protótipo v18, como app instalável, com login e dados na nuvem (Supabase).
+- Para ligar o banco e publicar, siga [LIGAR-NUVEM.md](LIGAR-NUVEM.md).
+- `src/nuvem.js`: login por código no e-mail, leitura, gravação com aviso de conflito e importação da cópia `.json`.
+- `src/config.js`: endereço do projeto e chave publicável (pública por natureza; a proteção é o RLS do banco).
+- `supabase/migrations/001_nuvem.sql`: tabelas, regras de acesso por perfil e histórico automático.
+- `supabase/futuro/`: modelo relacional para quando a escala sair dos documentos JSON (fase 2, folha ponto).
+
+## Atualizar a partir de uma versão nova do protótipo
+
+```
+python3 tools/sincronizar-prototipo.py caminho/escala-kostta-vN.html
+npm run build
+```
+
+O script gera `src/app.js` e liga a nuvem; se o protótipo mudar um trecho que o app usa, ele para e avisa.
 
 ## Perfis
 
