@@ -48,6 +48,25 @@ troca("$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;re
       "$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});\n"
       "if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class=\"nv-user\">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class=\"link\" id=\"nvSair\">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}")
 
-out = "import './style.css';\nimport * as nuvem from './nuvem.js';\n" + js + "\n"
+# 7. Sobre: versão do app (package.json) e de qual protótipo vieram as telas.
+import json
+ver_app = json.loads(pathlib.Path(__file__).resolve().parent.parent.joinpath('package.json').read_text())['version'].rsplit('.', 1)[0]
+m2 = re.search(r"const SOBRE=\{nome:'Protótipo',ver:'(v\d+)',data:'([^']*)',base:'',onde:'[^']*'\};", js)
+if not m2:
+    sys.exit('Não achei a constante SOBRE do protótipo.')
+js = js.replace(m2.group(0), "const SOBRE={nome:'App',ver:'%s',data:'%s',base:'Protótipo %s',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};" % (ver_app, m2.group(2), m2.group(1)))
+
+# 8. Estilos: style.css vem do protótipo; o que é só do app fica em app-extra.css.
+raiz = pathlib.Path(__file__).resolve().parent.parent
+mc = re.search(r'<style>\n?(.*?)</style>', src, re.S)
+if not mc:
+    sys.exit('Não achei o bloco de estilos do protótipo.')
+raiz.joinpath('src/style.css').write_text(mc.group(1).strip() + '\n', encoding='utf-8')
+# 9. Botão Sobre no topo do app.
+idx = raiz.joinpath('index.html').read_text(encoding='utf-8')
+if 'data-act="sobre"' not in idx:
+    sys.exit('Falta o botão Sobre no index.html do app.')
+
+out = "import './style.css';\nimport './app-extra.css';\nimport * as nuvem from './nuvem.js';\n" + js + "\n"
 pathlib.Path(__file__).resolve().parent.parent.joinpath('src/app.js').write_text(out, encoding='utf-8')
 print('src/app.js gerado.')

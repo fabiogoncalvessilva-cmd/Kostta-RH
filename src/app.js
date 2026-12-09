@@ -1,4 +1,5 @@
 import './style.css';
+import './app-extra.css';
 import * as nuvem from './nuvem.js';
 {
 const DOW=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -677,6 +678,9 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
+const SOBRE={nome:'App',ver:'0.19',data:'09/12/2026',base:'Protótipo v19',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const NOVIDADES=[['v19','09/12/2026','Botão Sobre, com a versão em uso e as novidades.'],['v18','08/12/2026','Horário com folga no domingo, no Quadro de horários.'],['v17','08/12/2026','Excluir turno criado, passando os horários para outro turno.'],['v16','08/12/2026','Opção Não trabalha domingo no cadastro do colaborador.'],['v15','07/12/2026','Cadastro de turnos, com turno diferenciado por setor.']];
+function dlgSobre(){open(`<div class="sobre"><h2>Escala de Trabalho</h2><p class="sub">RH Mercado Kostta</p><dl><dt>Versão</dt><dd>${SOBRE.nome} ${SOBRE.ver}</dd><dt>Data</dt><dd>${SOBRE.data}</dd>${SOBRE.base?`<dt>Telas</dt><dd>${SOBRE.base}</dd>`:''}<dt>Dados</dt><dd style="font-weight:400">${SOBRE.onde}</dd></dl><h3>Novidades</h3><ul>${NOVIDADES.map(n=>`<li><b>${n[0]}</b> (${n[1]}): ${n[2]}</li>`).join('')}</ul></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;
 
@@ -828,6 +832,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#tabs .grp'))documen
 MQ.addEventListener('change',()=>render());
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);if(DIRTY&&location.hash!=='#escala')toast('Há alterações não salvas na escala. Volte à Escala 5×2 para salvar.')});
 $('#selLoja').addEventListener('change',e=>{S.loja=e.target.value;UI.setor='';UI.fsetor='';save();render()});
+$('#verTag').textContent=SOBRE.ver;
 $('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});
 if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class="nv-user">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class="link" id="nvSair">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}
 main.addEventListener('change',e=>{
@@ -855,6 +860,7 @@ document.addEventListener('click',e=>{
   else if(a==='print'){try{window.print()}catch(err){}toast('Na versão final este botão abre a impressão. Cada folha sai numa página.')}
   else if(a==='copiar'){navigator.clipboard.writeText(resumo).then(()=>toast('Resumo copiado. Cole no e-mail ou no relatório.'),()=>toast('Não foi possível copiar neste navegador.'))}
   else if(a==='close')close();
+  else if(a==='sobre')dlgSobre();
   else if(a==='modo'){UI.modo=b.dataset.v;render()}
   else if(a==='gap')dlgGap(b.dataset.s,b.dataset.k,b.dataset.t);
   else if(a==='zapexp'){const f=S.func.find(x=>x.id===id),e=expInfo(f),im=impactoExp(f),s=setor(f.setorId);dlgZap('Experiência a vencer: '+f.nome,`Kostta ${loja().nome}: o período de experiência de ${e.etapa} dias de ${f.nome} (${s.nome}, ${TURNO[f.tSem].toLowerCase()}) vence em ${br(e.venc)}. ${e.dec==='nao'?'Decisão: não renovar.':'Ainda sem decisão de '+(e.etapa===30?'renovação':'efetivação')+'.'} ${im.extra>0?`Se sair, ${im.extra} turnos do setor ficam abaixo do mínimo nos 30 dias seguintes; é preciso planejar a cobertura.`:'Se sair, a cobertura do setor se mantém.'}`,f.lojaId)}
