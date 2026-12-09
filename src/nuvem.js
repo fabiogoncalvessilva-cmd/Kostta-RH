@@ -11,6 +11,8 @@ const REDE = ['lojas', 'ref', 'fer', 'turnos', 'contatos', 'evSeed'];
 const POR_COLAB = ['occ', 'he', 'aj']; // chaves "idColaborador|data"
 const FORA = ['usuarios', 'loja'];      // acessos vão para a tabela; loja é a escolha da tela
 
+// Aberto pelo link de "Esqueci minha senha"? (o Supabase limpa o endereço logo depois)
+const RECUPERAR = /type=recovery/.test(location.hash);
 export const ativo = Boolean(SUPABASE_URL && SUPABASE_CHAVE);
 const sb = ativo ? createClient(SUPABASE_URL, SUPABASE_CHAVE, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
@@ -20,8 +22,9 @@ let acesso = null;            // { email, nome, nivel, loja_id }
 const enviado = {};           // última versão gravada de cada documento (JSON)
 const versao = {};            // atualizado_em visto de cada documento
 let acessosEnviados = '';
-const senhas = {};          // senha inicial digitada em Perfis, até ser gravada
-export function senhaPendente(email, senha) { if (email && senha) senhas[email.toLowerCase()] = senha }
+let listaPedidos = [];       // contas criadas aguardando liberação (só o Gerente de RH vê)
+export const pedidos = (us = []) => listaPedidos.filter(p => !us.some(u => (u.email || '').toLowerCase() === p.email));
+export async function recusarPedido(email) { const { error } = await sb.from('pedidos_acesso').delete().eq('email', email); if (!error) listaPedidos = listaPedidos.filter(p => p.email !== email); return !error }
 let timer = null, gravando = false, pendente = null, aoRemoto = null;
 
 /* ---------- dividir e juntar ---------- */
@@ -52,6 +55,11 @@ export function dividir(S) {
     }
     rh[k] = v;
   }
+  // cada loja leva as listas vazias também, para o gerente de loja abrir sem dados faltando
+  for (const k of Object.keys(rh)) {
+    const vazio = Array.isArray(rh[k]) ? [] : POR_COLAB.includes(k) ? {} : null;
+    if (vazio) for (const id of Object.keys(lojas)) if (!(k in lojas[id])) lojas[id][k] = Array.isArray(vazio) ? [] : {};
+  }
   return { rede, rh, lojas };
 }
 
@@ -64,6 +72,7 @@ export function juntar(rede, rh, lojas) {
       else if (!(k in S)) S[k] = v;
     }
   }
+  for (const k of POR_COLAB) S[k] = S[k] || {};
   return S;
 }
 
@@ -77,6 +86,9 @@ const css = `
 .nv-caixa input[type=email],.nv-caixa input[type=text],.nv-caixa input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid #ccc;border-radius:10px;margin-bottom:12px}
 .nv-caixa button{font:inherit;font-weight:700;font-size:16px;width:100%;padding:12px;border-radius:10px;border:0;background:#f28a1a;color:#111;cursor:pointer;margin-bottom:8px}
 .nv-caixa button.nv-sec{background:#fff;border:1px solid #111}
+.nv-abas{display:flex;gap:4px;background:#f1f1f1;border-radius:10px;padding:4px;margin:4px 0 18px}.nv-abas button{flex:1;margin:0;background:none;border:0;padding:10px;font-weight:600;color:#555}.nv-abas button.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.nv-caixa .nv-link{background:none;border:0;color:#111;text-decoration:underline;font-weight:500;font-size:15px;padding:6px}
+.nv-caixa .nv-ok{color:#1b7f3b;font-size:14px;margin:0 0 8px}
 .nv-caixa .nv-erro{color:#c62828;font-size:14px;min-height:20px;margin:0 0 8px}
 .nv-caixa small{display:block;color:#777;font-size:13px;margin-top:8px}
 .nv-status{font-size:13px;opacity:.85}
@@ -99,74 +111,93 @@ function erroDoLink() {
   const tem = u.searchParams.get('error_description') || h.get('error_description') || u.searchParams.get('code');
   if (u.search) history.replaceState(null, '', u.pathname + (h.get('error') ? '' : location.hash));
   if (h.get('error')) history.replaceState(null, '', u.pathname);
-  return tem ? 'O link do e-mail venceu ou já foi usado. Peça um código novo abaixo.' : '';
+  return tem ? 'O link do e-mail venceu ou já foi usado. Entre com a sua senha ou clique de novo em "Esqueci minha senha".' : '';
 }
 function msgErro(e) {
   const m = (e && e.message) || '';
-  if (/rate|limit|too many|seconds/i.test(m)) return 'Muitos pedidos em pouco tempo. Espere alguns minutos e use o último e-mail que chegou.';
-  return 'Não foi possível enviar o código: ' + m;
+  if (/rate|limit|too many|seconds/i.test(m)) return 'Muitos e-mails enviados em pouco tempo. Espere alguns minutos e tente de novo.';
+  return 'Não foi possível concluir: ' + m;
 }
 
 function pedirLogin(aviso = '') {
   return new Promise(resolve => {
     const sub = sb.auth.onAuthStateChange((ev, sess) => { if (sess) { sub.data.subscription.unsubscribe(); resolve(sess) } });
     const emailSalvo = () => localStorage.getItem('kostta-email') || '';
-    // Entrada normal: e-mail e senha
-    const entrar = (msg = '') => {
-      tela(`<h1>Kostta RH</h1><p>Entre com o seu e-mail e a sua senha.</p>
+    const valido = e => /^\S+@\S+\.\S+$/.test(e);
+    const abas = ativa => `<div class="nv-abas"><button class="${ativa === 'entrar' ? 'on' : ''}" data-aba="entrar">Entrar</button><button class="${ativa === 'criar' ? 'on' : ''}" data-aba="criar">Criar conta</button></div>`;
+    const ligarAbas = () => document.querySelectorAll('#nv-tela [data-aba]').forEach(b => b.onclick = () => (b.dataset.aba === 'entrar' ? entrar() : criar()));
+
+    const entrar = (msg = '', ok = '') => {
+      tela(`<h1>Kostta RH</h1>${abas('entrar')}
         <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="username" value="${emailSalvo()}">
         <label for="nv-senha">Senha</label><input type="password" id="nv-senha" autocomplete="current-password">
-        <p class="nv-erro">${msg}</p><button id="nv-entrar">Entrar</button>
-        <button class="nv-sec" id="nv-primeiro">Primeiro acesso ou esqueci a senha</button>`);
+        <p class="nv-erro">${msg}</p>${ok ? `<p class="nv-ok">${ok}</p>` : ''}<button id="nv-entrar">Entrar</button>
+        <button class="nv-link" id="nv-esqueci">Esqueci minha senha</button>`);
+      ligarAbas();
       const ir = async () => {
         const email = q('#nv-email').value.trim().toLowerCase(), password = q('#nv-senha').value;
-        if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
+        if (!valido(email)) return entrar('Informe um e-mail válido.');
         if (!password) { q('.nv-erro').textContent = 'Digite a sua senha.'; return }
-        q('#nv-entrar').disabled = true; q('.nv-erro').textContent = 'Entrando…';
+        q('#nv-entrar').disabled = true; localStorage.setItem('kostta-email', email);
         const { error } = await sb.auth.signInWithPassword({ email, password });
-        localStorage.setItem('kostta-email', email);
-        if (error) entrar(/confirm/i.test(error.message) ? 'Este e-mail ainda não foi confirmado. Use "Primeiro acesso ou esqueci a senha".' : 'E-mail ou senha incorretos. Se é o seu primeiro acesso, use o botão abaixo.');
+        if (error) entrar(/confirm/i.test(error.message) ? 'Confirme o seu e-mail antes de entrar: clique no link que enviamos.' : 'E-mail ou senha incorretos.');
       };
       q('#nv-entrar').onclick = ir; q('#nv-senha').onkeydown = e => { if (e.key === 'Enter') ir() };
-      q('#nv-primeiro').onclick = () => link();
+      q('#nv-esqueci').onclick = async () => {
+        const email = q('#nv-email').value.trim().toLowerCase();
+        if (!valido(email)) { q('.nv-erro').textContent = 'Digite o seu e-mail acima e clique de novo em "Esqueci minha senha".'; return }
+        q('#nv-esqueci').disabled = true;
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+        localStorage.setItem('kostta-email', email);
+        if (error) entrar(msgErro(error));
+        else entrar('', `Enviamos para ${email} um link para criar uma nova senha. Abra o e-mail neste computador e clique no link.`);
+      };
       (emailSalvo() ? q('#nv-senha') : q('#nv-email')).focus();
     };
-    // Primeiro acesso ou senha esquecida: link por e-mail e depois cria a senha
-    const link = (msg = '') => {
-      tela(`<h1>Primeiro acesso</h1><p>Você recebe um e-mail com um link. Ao clicar, o app abre e pede para você criar a sua senha. Isso só é preciso uma vez.</p>
-        <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${emailSalvo()}">
-        <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber link de acesso</button><button class="nv-sec" id="nv-volta">Voltar</button>`);
+
+    const criar = (msg = '') => {
+      tela(`<h1>Kostta RH</h1>${abas('criar')}
+        <label for="nv-nome">Nome de usuário</label><input type="text" id="nv-nome" autocomplete="name">
+        <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email">
+        <label for="nv-s1">Crie sua senha (mínimo 8 caracteres)</label><input type="password" id="nv-s1" autocomplete="new-password">
+        <label for="nv-s2">Confirme sua senha</label><input type="password" id="nv-s2" autocomplete="new-password">
+        <p class="nv-erro">${msg}</p><button id="nv-criar">Criar conta</button>`);
+      ligarAbas();
       const ir = async () => {
-        const email = q('#nv-email').value.trim().toLowerCase();
-        if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
-        q('#nv-enviar').disabled = true; q('.nv-erro').textContent = 'Enviando…';
-        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-        if (error) { link(msgErro(error)); return }
-        localStorage.setItem('kostta-email', email); localStorage.setItem('kostta-pediu-link', email);
-        tela(`<h1>Confira seu e-mail</h1><p>Enviamos um link para <b>${email}</b>. Abra o e-mail <b>neste computador</b> e clique no link: o app abre e pede a sua nova senha.</p><button class="nv-sec" id="nv-volta">Voltar</button>`);
-        q('#nv-volta').onclick = () => entrar();
+        const nome = q('#nv-nome').value.trim(), email = q('#nv-email').value.trim().toLowerCase(), a = q('#nv-s1').value, b = q('#nv-s2').value;
+        const erro = t => { q('.nv-erro').textContent = t };
+        if (!nome) return erro('Informe o seu nome.');
+        if (!valido(email)) return erro('Informe um e-mail válido.');
+        if (a.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
+        if (a !== b) return erro('As duas senhas estão diferentes.');
+        q('#nv-criar').disabled = true; erro('');
+        const { data, error } = await sb.auth.signUp({ email, password: a, options: { data: { nome }, emailRedirectTo: location.origin + location.pathname } });
+        localStorage.setItem('kostta-email', email);
+        if (error) return criar(/registered|exists/i.test(error.message) ? 'Este e-mail já tem conta. Use "Entrar" ou "Esqueci minha senha".' : msgErro(error));
+        if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) return entrar('Este e-mail já tem conta. Entre com a sua senha ou use "Esqueci minha senha".');
+        if (!data.session) entrar('', `Conta criada. Enviamos um e-mail para ${email}: clique no link para confirmar e depois entre com a sua senha.`);
       };
-      q('#nv-enviar').onclick = ir; q('#nv-email').onkeydown = e => { if (e.key === 'Enter') ir() };
-      q('#nv-volta').onclick = () => entrar();
+      q('#nv-criar').onclick = ir; q('#nv-s2').onkeydown = e => { if (e.key === 'Enter') ir() };
+      q('#nv-nome').focus();
     };
     entrar(aviso);
   });
 }
 
-// Depois de entrar pelo link, pede uma senha (uma vez só)
-function criarSenha() {
+// Link de "Esqueci minha senha": pede a nova senha
+function novaSenha() {
   return new Promise(resolve => {
     const ver = (msg = '') => {
-      tela(`<h1>Crie a sua senha</h1><p>Daqui para frente você entra com o seu e-mail e esta senha.</p>
+      tela(`<h1>Nova senha</h1><p>Crie a sua nova senha para entrar no Kostta RH.</p>
         <label for="nv-s1">Nova senha (mínimo 8 caracteres)</label><input type="password" id="nv-s1" autocomplete="new-password">
-        <label for="nv-s2">Repita a senha</label><input type="password" id="nv-s2" autocomplete="new-password">
-        <p class="nv-erro">${msg}</p><button id="nv-salvar">Salvar senha e entrar</button>`);
+        <label for="nv-s2">Confirme a nova senha</label><input type="password" id="nv-s2" autocomplete="new-password">
+        <p class="nv-erro">${msg}</p><button id="nv-salvar">Salvar e entrar</button>`);
       const ok = async () => {
         const a = q('#nv-s1').value, b = q('#nv-s2').value;
         if (a.length < 8) { q('.nv-erro').textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return }
         if (a !== b) { q('.nv-erro').textContent = 'As duas senhas estão diferentes.'; return }
         q('#nv-salvar').disabled = true;
-        const { error } = await sb.auth.updateUser({ password: a, data: { senha_definida: true } });
+        const { error } = await sb.auth.updateUser({ password: a });
         if (error) { ver(/same|different/i.test(error.message) ? 'Escolha uma senha diferente da anterior.' : 'Não foi possível salvar: ' + error.message); return }
         resolve();
       };
@@ -177,8 +208,10 @@ function criarSenha() {
   });
 }
 
-function semAcesso(email) {
-  tela(`<h1>Sem acesso</h1><p>O e-mail <b>${email}</b> ainda não tem acesso ao app. Peça ao Gerente de RH para cadastrar você em Cadastros e ajustes &gt; Perfis.</p><button class="nv-sec" id="nv-sair">Entrar com outro e-mail</button>`);
+// Conta criada, mas o Gerente de RH ainda não liberou
+async function aguardando(email, nome) {
+  await sb.from('pedidos_acesso').upsert({ email, nome: nome || '' });
+  tela(`<h1>Cadastro recebido</h1><p>Olá${nome ? ', ' + nome : ''}! A sua conta foi criada. Agora o Gerente de RH precisa liberar o seu acesso e definir o que você pode ver.</p><p>Assim que for liberado, é só entrar de novo.</p><button class="nv-sec" id="nv-sair">Sair</button>`);
   q('#nv-sair').onclick = async () => { await sb.auth.signOut(); location.reload() };
   return new Promise(() => {});
 }
@@ -214,6 +247,7 @@ async function lerTudo() {
     sb.from('loja_dados').select('loja_id,dados,atualizado_em'),
     nivel === 'rh' ? sb.from('acessos').select('email,nome,nivel,loja_id').order('nome') : Promise.resolve({ data: [acesso] })
   ]);
+  if (nivel === 'rh') { const pd = await sb.from('pedidos_acesso').select('email,nome,criado_em').order('criado_em'); listaPedidos = pd.data || [] }
   for (const r of [r1, r2, r3, r4]) if (r.error) throw r.error;
   if (!r1.data) return null;
   const lojas = {};
@@ -248,9 +282,7 @@ export async function iniciar(exemplo) {
   if (!navigator.onLine) { const r = semRede(); if (r) return r }
   const aviso = erroDoLink();
   if (!session) session = await pedirLogin(aviso);
-  // Primeiro acesso ou senha esquecida: quem entrou pelo link cria a senha
-  const pediuLink = localStorage.getItem('kostta-pediu-link') === (session.user.email || '').toLowerCase();
-  if (!(session.user.user_metadata || {}).senha_definida || pediuLink) { await criarSenha(); localStorage.removeItem('kostta-pediu-link') }
+  if (RECUPERAR) { await novaSenha(); history.replaceState(null, '', location.pathname) }
   tela('<h1>Abrindo…</h1><p>Carregando os dados da nuvem.</p>');
   const email = (session.user.email || '').toLowerCase();
   const { data: a, error } = await sb.from('acessos').select('email,nome,nivel,loja_id').eq('email', email).maybeSingle();
@@ -258,7 +290,7 @@ export async function iniciar(exemplo) {
     if (falhaRede(error)) { const r = semRede(); if (r) return r }
     tela(`<h1>Erro ao abrir</h1><p>${error.message}</p><button id="nv-de-novo">Tentar de novo</button>`); q('#nv-de-novo').onclick = () => location.reload(); return new Promise(() => {});
   }
-  if (!a) return semAcesso(email);
+  if (!a) return aguardando(email, (session.user.user_metadata || {}).nome);
   acesso = a; localStorage.setItem('kostta-acesso', JSON.stringify(a));
   let S;
   try { S = await lerTudo() } catch (e) {
@@ -346,17 +378,13 @@ async function gravarDoc(chave, tabela, id, dados, primeira) {
 
 async function gravarAcessos(us, primeira) {
   const json = JSON.stringify(us);
-  if (json === acessosEnviados && !Object.keys(senhas).length) return;
+  if (json === acessosEnviados) return;
   const antes = primeira ? [] : JSON.parse(acessosEnviados || '[]');
   const valido = u => u.email && /^\S+@\S+\.\S+$/.test(u.email) && !/\.example$/i.test(u.email) && ['rh', 'dir', 'ger'].includes(u.nivel);
   const linhas = us.filter(valido).map(u => ({ email: u.email.toLowerCase(), nome: u.nome || '', nivel: u.nivel, loja_id: u.nivel === 'ger' ? (u.lojas || null) : null }));
-  for (const l of linhas.filter(l => senhas[l.email])) {
-    const { error } = await sb.rpc('criar_acesso', { p_email: l.email, p_nome: l.nome, p_nivel: l.nivel, p_loja: l.loja_id, p_senha: senhas[l.email] });
-    if (error) throw error;
-    delete senhas[l.email];
-  }
-  const resto = linhas.filter(l => !senhas[l.email]);
-  if (resto.length) { const { error } = await sb.from('acessos').upsert(resto); if (error) throw error }
+  if (linhas.length) { const { error } = await sb.from('acessos').upsert(linhas); if (error) throw error }
+  const liberados = listaPedidos.filter(p => linhas.some(l => l.email === p.email));
+  for (const p of liberados) await recusarPedido(p.email);
   const ficam = new Set(linhas.map(l => l.email));
   const sairam = antes.filter(u => u.email && !ficam.has(u.email.toLowerCase()) && u.email.toLowerCase() !== acesso.email);
   for (const u of sairam) { const { error } = await sb.from('acessos').delete().eq('email', u.email.toLowerCase()); if (error) throw error }

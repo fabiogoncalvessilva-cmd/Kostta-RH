@@ -48,13 +48,16 @@ troca("$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;re
       "$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});\n"
       "if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class=\"nv-user\">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class=\"link\" id=\"nvSair\">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}")
 
-# 6b. Perfis: senha inicial ao cadastrar (a pessoa troca no primeiro acesso).
-troca("<label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label></div>",
-      "<label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label>"
-      "${NV?`<label class=\"full\">${id?'Nova senha (deixe em branco para manter a atual)':'Senha inicial'}<input type=\"text\" id=\"sen\" autocomplete=\"off\" placeholder=\"Mínimo 8 caracteres\"></label><p class=\"full mut\" style=\"font-size:13px;margin:-4px 0 0\">Passe esta senha para a pessoa. No primeiro acesso, o app pede para ela criar a própria senha.</p>`:''}</div>")
+# 6b. Perfis: contas criadas na tela de entrada aguardando liberação.
+troca("function dlgUsr(id){\n  const u=S.usuarios.find(x=>x.id===id)||{nome:'',email:'',nivel:'ger',lojas:S.loja};",
+      "function dlgUsr(id,pre){\n  const u=S.usuarios.find(x=>x.id===id)||Object.assign({nome:'',email:'',nivel:'ger',lojas:S.loja},pre||{});")
+troca('  <h2 style="margin:28px 0 8px">Acessos cadastrados</h2>',
+      "  ${NV&&nuvem.pedidos(S.usuarios).length?`<h2 style=\"margin:28px 0 8px\">Pedidos de acesso</h2><p class=\"mut\" style=\"margin:0 0 8px\">Pessoas que criaram conta e aguardam liberação. Clique em Liberar para escolher o nível e as lojas.</p><div class=\"scroll\"><table class=\"stack\"><thead><tr><th>Nome</th><th>E-mail</th><th>Pedido em</th><th></th></tr></thead><tbody>${nuvem.pedidos(S.usuarios).map(p=>`<tr><td data-l=\"Nome\"><b>${esc(p.nome||'')}</b></td><td data-l=\"E-mail\">${esc(p.email)}</td><td data-l=\"Pedido em\">${p.criado_em?new Date(p.criado_em).toLocaleDateString('pt-BR'):''}</td><td class=\"nw\" data-l=\"\"><button class=\"link\" data-act=\"liberar\" data-email=\"${esc(p.email)}\" data-nome=\"${esc(p.nome||'')}\" data-edit>Liberar</button> &nbsp; <button class=\"link\" data-act=\"recusar\" data-email=\"${esc(p.email)}\" data-edit>Recusar</button></td></tr>`).join('')}</tbody></table></div>`:''}\n"
+      '  <h2 style="margin:28px 0 8px">Acessos cadastrados</h2>')
+troca("  else if(a==='sobre')dlgSobre();",
+      "  else if(a==='sobre')dlgSobre();\n  else if(a==='liberar'&&!ro)dlgUsr(null,{nome:b.dataset.nome,email:b.dataset.email,nivel:'ger'});\n  else if(a==='recusar'&&!ro){if(!confirma(b,'Confirmar recusa'))return;nuvem.recusarPedido(b.dataset.email).then(()=>{render();toast('Pedido recusado.')})}")
 troca("onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';",
-      "onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';"
-      "if(NV){const em=val('em').toLowerCase(),sen=dlg.querySelector('#sen')?val('sen'):'';if(!/^\\S+@\\S+\\.\\S+$/.test(em))return 'Informe um e-mail válido.';if(!id&&sen.length<8)return 'Informe uma senha inicial com pelo menos 8 caracteres.';if(id&&sen&&sen.length<8)return 'A nova senha precisa ter pelo menos 8 caracteres.';if(sen)nuvem.senhaPendente(em,sen)}")
+      "onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';if(NV&&!/^\\S+@\\S+\\.\\S+$/.test(val('em')))return 'Informe um e-mail válido.';")
 
 # 7. Sobre: versão do app (package.json) e de qual protótipo vieram as telas.
 import json

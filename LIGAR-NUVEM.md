@@ -4,7 +4,7 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
 **Por que cada parte existe**
 - **Parte A (Supabase):** o Supabase é o banco onde os dados vão ficar. Hoje ele está vazio, sem nenhuma "gaveta". O arquivo `001_nuvem.sql` cria essas gavetas (tabelas) e as regras de quem vê o quê.
-- **Parte B (entrada):** cada pessoa entra com e-mail e senha; o e-mail só é usado no primeiro acesso.
+- **Parte B (entrada):** cada pessoa cria a própria conta no app; o Gerente de RH libera o acesso.
 - **Parte C (GitHub Pages):** como no Kostta-Loja, o próprio GitHub publica as telas do app num endereço de internet, para abrir e instalar no computador e no celular. Os dados continuam no Supabase.
 
 ---
@@ -22,12 +22,13 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
 Se der erro, tire um print e me mande.
 
-## Parte B: entrada com e-mail e senha (tudo pelo app)
+## Parte B: contas de acesso (tudo pelo app)
 
-1. Uma única vez: no SQL Editor, rode `004_acessos_pelo_app.sql`, trocando `MinhaSenha123` pela sua senha.
-2. Novos usuários: no app, em **Cadastros e ajustes > Perfis**, cadastre nome, e-mail, nível e uma **senha inicial**. Passe essa senha para a pessoa.
-3. No primeiro acesso, a pessoa entra com o e-mail e a senha inicial, e o app pede para ela criar a própria senha.
-4. Se alguém esquecer a senha, edite a pessoa em Perfis e defina uma nova senha.
+1. Uma única vez: no SQL Editor, rode `005_cadastro_pelo_app.sql`. Não tem nada para trocar no arquivo.
+2. **Criar conta:** na tela de entrada, a pessoa clica em **Criar conta** e preenche nome, e-mail, senha e confirmação da senha. Ela recebe um e-mail para confirmar que o endereço é dela.
+3. **Liberar:** o pedido aparece para o Gerente de RH em **Cadastros e ajustes > Perfis > Pedidos de acesso**. Clique em **Liberar**, escolha o nível (e a loja, se for Gerente de loja) e salve. Ou **Recusar**.
+4. **Esqueci minha senha:** na tela de entrada, a pessoa digita o e-mail e clica em **Esqueci minha senha**. Chega um link; ao clicar, o app pede a nova senha.
+5. Ninguém digita senha no SQL nem recebe senha de outra pessoa.
 
 ## Parte C: colocar o app no ar pelo GitHub Pages (5 minutos)
 
@@ -42,9 +43,9 @@ Se der erro, tire um print e me mande.
 ## Depois: primeiro acesso
 
 1. Abra https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/ no Chrome do computador.
-2. Entre com e-mail e senha (veja a Parte B).
+2. Se ainda não tem senha, digite o seu e-mail e clique em **Esqueci minha senha**; pelo link do e-mail, crie a senha. Depois, entre com e-mail e senha.
 3. Como o banco está vazio, o app pede a cópia. Escolha o arquivo `.json` baixado na v18 em **Testes com o time > Baixar cópia** e clique em **Carregar cópia**.
 4. Para instalar: no Chrome, clique no ícone de instalar na barra de endereço (um monitor com seta) e confirme. No celular, abra o endereço e use "Adicionar à tela inicial".
-5. Cadastre os outros acessos em **Cadastros e ajustes > Perfis**, com o e-mail de cada pessoa.
+5. Peça para cada pessoa do time clicar em **Criar conta** e libere os pedidos em **Cadastros e ajustes > Perfis**.
 
 Daqui para frente, cada vez que eu subir uma melhoria no GitHub, o app se atualiza sozinho.

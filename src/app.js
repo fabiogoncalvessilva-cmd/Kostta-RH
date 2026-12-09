@@ -639,17 +639,18 @@ V.perfis=()=>{
   <div class="scroll"><table class="perm"><thead><tr><th>Permissão</th>${NIV.map(n=>`<th>${n[1]}<br><span class="mut" style="font-weight:500">${n[2]}</span></th>`).join('')}</tr></thead><tbody>
   ${PERM.map(r=>`<tr><th scope="row">${r[0]}</th>${r.slice(1).map((v,i)=>`<td class="${v==='Não'?'mut':i===0?'pk':''}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <p class="mut" style="font-size:14px;margin-top:8px">O nível Colaborador fica para as próximas versões: app no celular para consultar a própria escala, emitir documentos e receber avisos.</p>
+  ${NV&&nuvem.pedidos(S.usuarios).length?`<h2 style="margin:28px 0 8px">Pedidos de acesso</h2><p class="mut" style="margin:0 0 8px">Pessoas que criaram conta e aguardam liberação. Clique em Liberar para escolher o nível e as lojas.</p><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Pedido em</th><th></th></tr></thead><tbody>${nuvem.pedidos(S.usuarios).map(p=>`<tr><td data-l="Nome"><b>${esc(p.nome||'')}</b></td><td data-l="E-mail">${esc(p.email)}</td><td data-l="Pedido em">${p.criado_em?new Date(p.criado_em).toLocaleDateString('pt-BR'):''}</td><td class="nw" data-l=""><button class="link" data-act="liberar" data-email="${esc(p.email)}" data-nome="${esc(p.nome||'')}" data-edit>Liberar</button> &nbsp; <button class="link" data-act="recusar" data-email="${esc(p.email)}" data-edit>Recusar</button></td></tr>`).join('')}</tbody></table></div>`:''}
   <h2 style="margin:28px 0 8px">Acessos cadastrados</h2>
   <div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>E-mail</th><th>Nível</th><th>Lojas</th><th></th></tr></thead><tbody>
   ${us.map(u=>{const n=NIV.find(x=>x[0]===u.nivel)||NIV[0];return `<tr><td data-l="Nome"><b>${esc(u.nome)}</b></td><td data-l="E-mail">${esc(u.email)}</td><td data-l="Nível"><span class="tag ${u.nivel==='rh'?'t-br':'t-mut'}">${n[1]}</span></td><td data-l="Lojas">${u.lojas==='all'?'Todas':esc((S.lojas.find(l=>l.id===u.lojas)||{nome:'Loja excluída'}).nome)}</td><td data-l=""><button class="link" data-act="usr" data-id="${u.id}" data-edit>Editar</button></td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Nenhum acesso cadastrado.</td></tr>'}
   </tbody></table></div>`;
 };
-function dlgUsr(id){
-  const u=S.usuarios.find(x=>x.id===id)||{nome:'',email:'',nivel:'ger',lojas:S.loja};
+function dlgUsr(id,pre){
+  const u=S.usuarios.find(x=>x.id===id)||Object.assign({nome:'',email:'',nivel:'ger',lojas:S.loja},pre||{});
   open(`<h2>${id?'Editar acesso':'Novo acesso'}</h2><p class="sub">Gerente de RH e Diretoria veem todas as lojas. Gerente de loja vê só a loja escolhida.</p><div class="fg">
   <label class="full">Nome<input type="text" id="nome" value="${esc(u.nome)}"></label><label class="full">E-mail de login<input type="text" id="em" value="${esc(u.email)}" inputmode="email"></label>
-  <label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label>${NV?`<label class="full">${id?'Nova senha (deixe em branco para manter a atual)':'Senha inicial'}<input type="text" id="sen" autocomplete="off" placeholder="Mínimo 8 caracteres"></label><p class="full mut" style="font-size:13px;margin:-4px 0 0">Passe esta senha para a pessoa. No primeiro acesso, o app pede para ela criar a própria senha.</p>`:''}</div>${acts(id?'<button class="btn ghost left" data-act="delusr" data-edit>Excluir</button>':'')}`);
-  onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';if(NV){const em=val('em').toLowerCase(),sen=dlg.querySelector('#sen')?val('sen'):'';if(!/^\S+@\S+\.\S+$/.test(em))return 'Informe um e-mail válido.';if(!id&&sen.length<8)return 'Informe uma senha inicial com pelo menos 8 caracteres.';if(id&&sen&&sen.length<8)return 'A nova senha precisa ter pelo menos 8 caracteres.';if(sen)nuvem.senhaPendente(em,sen)}const o={nome,email:val('em'),nivel,lojas:nivel==='ger'?(dlg.querySelector('#lj')?val('lj'):''):'all'};
+  <label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label></div>${acts(id?'<button class="btn ghost left" data-act="delusr" data-edit>Excluir</button>':'')}`);
+  onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';if(NV&&!/^\S+@\S+\.\S+$/.test(val('em')))return 'Informe um e-mail válido.';const o={nome,email:val('em'),nivel,lojas:nivel==='ger'?(dlg.querySelector('#lj')?val('lj'):''):'all'};
     if(id)Object.assign(u,o);else S.usuarios.push({id:uid(),...o});log(`${id?'Editou':'Cadastrou'} o acesso de ${nome}`);return true};
   onOk.id=id;
 }
@@ -859,6 +860,8 @@ document.addEventListener('click',e=>{
   else if(a==='copiar'){navigator.clipboard.writeText(resumo).then(()=>toast('Resumo copiado. Cole no e-mail ou no relatório.'),()=>toast('Não foi possível copiar neste navegador.'))}
   else if(a==='close')close();
   else if(a==='sobre')dlgSobre();
+  else if(a==='liberar'&&!ro)dlgUsr(null,{nome:b.dataset.nome,email:b.dataset.email,nivel:'ger'});
+  else if(a==='recusar'&&!ro){if(!confirma(b,'Confirmar recusa'))return;nuvem.recusarPedido(b.dataset.email).then(()=>{render();toast('Pedido recusado.')})}
   else if(a==='modo'){UI.modo=b.dataset.v;render()}
   else if(a==='gap')dlgGap(b.dataset.s,b.dataset.k,b.dataset.t);
   else if(a==='zapexp'){const f=S.func.find(x=>x.id===id),e=expInfo(f),im=impactoExp(f),s=setor(f.setorId);dlgZap('Experiência a vencer: '+f.nome,`Kostta ${loja().nome}: o período de experiência de ${e.etapa} dias de ${f.nome} (${s.nome}, ${TURNO[f.tSem].toLowerCase()}) vence em ${br(e.venc)}. ${e.dec==='nao'?'Decisão: não renovar.':'Ainda sem decisão de '+(e.etapa===30?'renovação':'efetivação')+'.'} ${im.extra>0?`Se sair, ${im.extra} turnos do setor ficam abaixo do mínimo nos 30 dias seguintes; é preciso planejar a cobertura.`:'Se sair, a cobertura do setor se mantém.'}`,f.lojaId)}
