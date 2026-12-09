@@ -648,8 +648,8 @@ function dlgUsr(id){
   const u=S.usuarios.find(x=>x.id===id)||{nome:'',email:'',nivel:'ger',lojas:S.loja};
   open(`<h2>${id?'Editar acesso':'Novo acesso'}</h2><p class="sub">Gerente de RH e Diretoria veem todas as lojas. Gerente de loja vê só a loja escolhida.</p><div class="fg">
   <label class="full">Nome<input type="text" id="nome" value="${esc(u.nome)}"></label><label class="full">E-mail de login<input type="text" id="em" value="${esc(u.email)}" inputmode="email"></label>
-  <label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label></div>${acts(id?'<button class="btn ghost left" data-act="delusr" data-edit>Excluir</button>':'')}`);
-  onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';const o={nome,email:val('em'),nivel,lojas:nivel==='ger'?(dlg.querySelector('#lj')?val('lj'):''):'all'};
+  <label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label>${NV?`<label class="full">${id?'Nova senha (deixe em branco para manter a atual)':'Senha inicial'}<input type="text" id="sen" autocomplete="off" placeholder="Mínimo 8 caracteres"></label><p class="full mut" style="font-size:13px;margin:-4px 0 0">Passe esta senha para a pessoa. No primeiro acesso, o app pede para ela criar a própria senha.</p>`:''}</div>${acts(id?'<button class="btn ghost left" data-act="delusr" data-edit>Excluir</button>':'')}`);
+  onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';if(NV){const em=val('em').toLowerCase(),sen=dlg.querySelector('#sen')?val('sen'):'';if(!/^\S+@\S+\.\S+$/.test(em))return 'Informe um e-mail válido.';if(!id&&sen.length<8)return 'Informe uma senha inicial com pelo menos 8 caracteres.';if(id&&sen&&sen.length<8)return 'A nova senha precisa ter pelo menos 8 caracteres.';if(sen)nuvem.senhaPendente(em,sen)}const o={nome,email:val('em'),nivel,lojas:nivel==='ger'?(dlg.querySelector('#lj')?val('lj'):''):'all'};
     if(id)Object.assign(u,o);else S.usuarios.push({id:uid(),...o});log(`${id?'Editou':'Cadastrou'} o acesso de ${nome}`);return true};
   onOk.id=id;
 }
@@ -678,7 +678,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
-const SOBRE={nome:'App',ver:'0.23',data:'09/12/2026',base:'Protótipo v22',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const SOBRE={nome:'App',ver:'0.24',data:'09/12/2026',base:'Protótipo v22',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
 function dlgSobre(){open(`<div class="sobre"><img src="${$('.brand img').src}" alt=""><h2>Kostta RH</h2><p>Mercado Kostta</p><p class="ver">${SOBRE.nome==='App'?'Versão':'Protótipo'} ${SOBRE.ver} · ${SOBRE.data}</p></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;

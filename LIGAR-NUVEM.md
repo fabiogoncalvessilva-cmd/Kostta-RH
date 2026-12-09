@@ -22,11 +22,12 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
 Se der erro, tire um print e me mande.
 
-## Parte B: entrada com e-mail e senha
+## Parte B: entrada com e-mail e senha (tudo pelo app)
 
-- Cada pessoa entra com e-mail e senha. Na primeira vez, clica em **Primeiro acesso ou esqueci a senha**, recebe um link no e-mail, clica e cria a senha. Só é preciso uma vez.
-- O Supabase grátis envia só 2 e-mails por hora. Para cadastrar várias pessoas no mesmo dia, faça com calma, ou crie a senha delas pelo arquivo `003_minha_senha.sql` (trocando o e-mail e a senha).
-- Os modelos de e-mail não podem ser editados no plano grátis. Não é preciso mexer neles.
+1. Uma única vez: no SQL Editor, rode `004_acessos_pelo_app.sql`, trocando `MinhaSenha123` pela sua senha.
+2. Novos usuários: no app, em **Cadastros e ajustes > Perfis**, cadastre nome, e-mail, nível e uma **senha inicial**. Passe essa senha para a pessoa.
+3. No primeiro acesso, a pessoa entra com o e-mail e a senha inicial, e o app pede para ela criar a própria senha.
+4. Se alguém esquecer a senha, edite a pessoa em Perfis e defina uma nova senha.
 
 ## Parte C: colocar o app no ar pelo GitHub Pages (5 minutos)
 

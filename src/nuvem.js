@@ -20,6 +20,8 @@ let acesso = null;            // { email, nome, nivel, loja_id }
 const enviado = {};           // última versão gravada de cada documento (JSON)
 const versao = {};            // atualizado_em visto de cada documento
 let acessosEnviados = '';
+const senhas = {};          // senha inicial digitada em Perfis, até ser gravada
+export function senhaPendente(email, senha) { if (email && senha) senhas[email.toLowerCase()] = senha }
 let timer = null, gravando = false, pendente = null, aoRemoto = null;
 
 /* ---------- dividir e juntar ---------- */
@@ -344,11 +346,17 @@ async function gravarDoc(chave, tabela, id, dados, primeira) {
 
 async function gravarAcessos(us, primeira) {
   const json = JSON.stringify(us);
-  if (json === acessosEnviados) return;
+  if (json === acessosEnviados && !Object.keys(senhas).length) return;
   const antes = primeira ? [] : JSON.parse(acessosEnviados || '[]');
   const valido = u => u.email && /^\S+@\S+\.\S+$/.test(u.email) && !/\.example$/i.test(u.email) && ['rh', 'dir', 'ger'].includes(u.nivel);
   const linhas = us.filter(valido).map(u => ({ email: u.email.toLowerCase(), nome: u.nome || '', nivel: u.nivel, loja_id: u.nivel === 'ger' ? (u.lojas || null) : null }));
-  if (linhas.length) { const { error } = await sb.from('acessos').upsert(linhas); if (error) throw error }
+  for (const l of linhas.filter(l => senhas[l.email])) {
+    const { error } = await sb.rpc('criar_acesso', { p_email: l.email, p_nome: l.nome, p_nivel: l.nivel, p_loja: l.loja_id, p_senha: senhas[l.email] });
+    if (error) throw error;
+    delete senhas[l.email];
+  }
+  const resto = linhas.filter(l => !senhas[l.email]);
+  if (resto.length) { const { error } = await sb.from('acessos').upsert(resto); if (error) throw error }
   const ficam = new Set(linhas.map(l => l.email));
   const sairam = antes.filter(u => u.email && !ficam.has(u.email.toLowerCase()) && u.email.toLowerCase() !== acesso.email);
   for (const u of sairam) { const { error } = await sb.from('acessos').delete().eq('email', u.email.toLowerCase()); if (error) throw error }

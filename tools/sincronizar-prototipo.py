@@ -48,6 +48,14 @@ troca("$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;re
       "$('#selPerfil').addEventListener('change',e=>{UI.perfil=e.target.value;render();toast(PERF[UI.perfil].msg)});\n"
       "if(NV){const lb=$('#selPerfil').closest('label');lb.outerHTML=`<span class=\"nv-user\">${esc(NV.acesso.nome||NV.acesso.email)} · ${PERF[UI.perfil].nome}${NV.acesso.nivel==='ger'?' ('+esc(loja().nome)+')':''} <button class=\"link\" id=\"nvSair\">Sair</button></span>`;$('#nvSair').addEventListener('click',()=>nuvem.sair())}")
 
+# 6b. Perfis: senha inicial ao cadastrar (a pessoa troca no primeiro acesso).
+troca("<label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label></div>",
+      "<label>Nível${sel('nv',NIV.slice(0,3).map(n=>[n[0],n[1]]),u.nivel)}</label><label>Loja (gerente)${sel('lj',S.lojas.map(l=>[l.id,l.nome]),u.lojas==='all'?S.loja:u.lojas)}</label>"
+      "${NV?`<label class=\"full\">${id?'Nova senha (deixe em branco para manter a atual)':'Senha inicial'}<input type=\"text\" id=\"sen\" autocomplete=\"off\" placeholder=\"Mínimo 8 caracteres\"></label><p class=\"full mut\" style=\"font-size:13px;margin:-4px 0 0\">Passe esta senha para a pessoa. No primeiro acesso, o app pede para ela criar a própria senha.</p>`:''}</div>")
+troca("onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';",
+      "onOk=()=>{const nome=val('nome'),nivel=val('nv');if(!nome)return 'Informe o nome.';"
+      "if(NV){const em=val('em').toLowerCase(),sen=dlg.querySelector('#sen')?val('sen'):'';if(!/^\\S+@\\S+\\.\\S+$/.test(em))return 'Informe um e-mail válido.';if(!id&&sen.length<8)return 'Informe uma senha inicial com pelo menos 8 caracteres.';if(id&&sen&&sen.length<8)return 'A nova senha precisa ter pelo menos 8 caracteres.';if(sen)nuvem.senhaPendente(em,sen)}")
+
 # 7. Sobre: versão do app (package.json) e de qual protótipo vieram as telas.
 import json
 ver_app = json.loads(pathlib.Path(__file__).resolve().parent.parent.joinpath('package.json').read_text())['version'].rsplit('.', 1)[0]
