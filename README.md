@@ -1,4 +1,4 @@
-# Kostta RH · Escala de Trabalho
+# Kostta RH
 
 App do RH Mercado Kostta para escalas 5×2, remanejamentos, cadastros e entrega da escala. Instala como aplicativo no computador (Windows) e no celular (PWA).
 

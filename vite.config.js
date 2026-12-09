@@ -8,7 +8,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Kostta RH · Escala de Trabalho',
+        name: 'Kostta RH',
         short_name: 'Kostta RH',
         description: 'Escalas 5x2, remanejamentos e cadastros do RH Mercado Kostta.',
         lang: 'pt-BR',

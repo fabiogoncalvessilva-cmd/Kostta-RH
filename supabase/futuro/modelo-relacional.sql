@@ -1,4 +1,4 @@
--- Escala de Trabalho Kostta: esquema inicial (rascunho para o app instalável)
+-- Kostta RH: esquema relacional futuro (rascunho)
 -- Espelha os dados do protótipo v15, para que a "cópia" (.json) baixada importe sem perdas.
 -- IDs em texto: os IDs do protótipo são mantidos na importação.
 

@@ -109,7 +109,7 @@ function pedirLogin(aviso = '') {
   return new Promise(resolve => {
     const sub = sb.auth.onAuthStateChange((ev, sess) => { if (sess) { sub.data.subscription.unsubscribe(); resolve(sess) } });
     const passo1 = (msg = '') => {
-      tela(`<h1>Escala de Trabalho</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um link para entrar, sem senha.</p>
+      tela(`<h1>Kostta RH</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um link para entrar, sem senha.</p>
         <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${localStorage.getItem('kostta-email') || ''}">
         <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber link de acesso</button>`);
       const ir = async () => {
