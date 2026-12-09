@@ -43,9 +43,9 @@ Se der erro, tire um print e me mande.
 ## Depois: primeiro acesso
 
 1. Abra https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/ no Chrome do computador.
-2. Se ainda não tem senha, digite o seu e-mail e clique em **Esqueci minha senha**; pelo link do e-mail, crie a senha. Depois, entre com e-mail e senha.
-3. Como o banco está vazio, o app pede a cópia. Escolha o arquivo `.json` baixado na v18 em **Testes com o time > Baixar cópia** e clique em **Carregar cópia**.
-4. Para instalar: no Chrome, clique no ícone de instalar na barra de endereço (um monitor com seta) e confirme. No celular, abra o endereço e use "Adicionar à tela inicial".
-5. Peça para cada pessoa do time clicar em **Criar conta** e libere os pedidos em **Cadastros e ajustes > Perfis**.
+2. **Instalar:** clique em **Instalar o Kostta RH**. O app abre em janela própria, com atalho na área de trabalho.
+3. **Conta:** entre com e-mail e senha (ou **Criar conta**; se esqueceu a senha, **Esqueci minha senha**).
+4. **Dados:** na **Configuração inicial**, clique em **Carregar arquivo de dados** (arquivo .json do Kostta RH) ou em **Começar com cadastro vazio**.
+5. Peça para cada pessoa do time abrir o mesmo endereço, instalar e clicar em **Criar conta**. Libere os pedidos em **Cadastros e ajustes > Perfis**.
 
 Daqui para frente, cada vez que eu subir uma melhoria no GitHub, o app se atualiza sozinho.

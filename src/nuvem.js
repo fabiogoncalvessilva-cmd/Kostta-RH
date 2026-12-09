@@ -13,6 +13,10 @@ const FORA = ['usuarios', 'loja'];      // acessos vão para a tabela; loja é a
 
 // Aberto pelo link de "Esqueci minha senha"? (o Supabase limpa o endereço logo depois)
 const RECUPERAR = /type=recovery/.test(location.hash);
+// Convite de instalação do navegador (Chrome/Edge/Android), guardado para o botão "Instalar"
+let convite = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; document.dispatchEvent(new Event('nv-convite')) });
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const ativo = Boolean(SUPABASE_URL && SUPABASE_CHAVE);
 const sb = ativo ? createClient(SUPABASE_URL, SUPABASE_CHAVE, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
@@ -90,6 +94,7 @@ const css = `
 .nv-caixa .nv-link{background:none;border:0;color:#111;text-decoration:underline;font-weight:500;font-size:15px;padding:6px}
 .nv-caixa .nv-ok{color:#1b7f3b;font-size:14px;margin:0 0 8px}
 .nv-caixa .nv-erro{color:#c62828;font-size:14px;min-height:20px;margin:0 0 8px}
+.nv-caixa .nv-dica{font-size:14px;color:#333;background:#f6f6f6;border-radius:10px;padding:12px;margin:0 0 10px}
 .nv-caixa small{display:block;color:#777;font-size:13px;margin-top:8px}
 .nv-status{font-size:13px;opacity:.85}
 `;
@@ -216,24 +221,58 @@ async function aguardando(email, nome) {
   return new Promise(() => {});
 }
 
-function importar(exemplo) {
+// Primeiro acesso do Gerente de RH: o banco ainda não tem cadastros
+function importar(exemplo, nome) {
   return new Promise(resolve => {
     const ver = (msg = '') => {
-      tela(`<h1>Banco vazio</h1><p>É o primeiro acesso. Carregue a cópia (.json) baixada no protótipo, em <b>Testes com o time &gt; Baixar cópia</b>. Todos os cadastros e escalas vão para a nuvem.</p>
-        <label for="nv-arq">Arquivo da cópia</label><input type="file" id="nv-arq" accept=".json,application/json" style="margin-bottom:12px">
-        <p class="nv-erro">${msg}</p><button id="nv-imp">Carregar cópia</button><button class="nv-sec" id="nv-ex">Começar com os dados de exemplo</button>
-        <small>Os dados de exemplo são as Lojas 01, 03 e 07 do protótipo. Dá para zerar depois.</small>`);
-      q('#nv-imp').onclick = async () => {
-        const f = q('#nv-arq').files[0];
-        if (!f) { ver('Escolha o arquivo da cópia.'); return }
+      tela(`<h1>Configuração inicial</h1><p>Bem-vindo${nome ? ', ' + nome.split(' ')[0] : ''}! O Kostta RH ainda não tem cadastros. Escolha como começar:</p>
+        <input type="file" id="nv-arq" accept=".json,application/json" hidden>
+        <button id="nv-imp">Carregar arquivo de dados</button>
+        <small style="margin:-2px 0 14px">Arquivo do Kostta RH (.json) com lojas, setores, colaboradores e escalas.</small>
+        <p class="nv-erro">${msg}</p>
+        <button class="nv-sec" id="nv-vazio">Começar com cadastro vazio</button>
+        <small>Você cadastra lojas, setores e colaboradores em Cadastros e ajustes. Natal e Ano-Novo já vêm no calendário.</small>`);
+      q('#nv-imp').onclick = () => q('#nv-arq').click();
+      q('#nv-arq').onchange = async () => {
+        const f = q('#nv-arq').files[0]; if (!f) return;
         try {
           const d = JSON.parse(await f.text());
           if (!d || !Array.isArray(d.lojas)) throw new Error('formato');
           resolve(d);
-        } catch (e) { ver('Este arquivo não é uma cópia da escala. Use o arquivo baixado em Baixar cópia.') }
+        } catch (e) { ver('Este arquivo não é um arquivo de dados do Kostta RH (.json).') }
       };
-      q('#nv-ex').onclick = () => resolve(exemplo());
+      q('#nv-vazio').onclick = () => {
+        const ex = exemplo() || {};
+        location.hash = 'lojas';
+        resolve({ lojas: [], setores: [], horarios: [], org: [], func: [], occ: {}, he: {}, aj: {}, ref: ex.ref || '2026-12-06', hist: [], fer: ex.fer || [], cand: [], contatos: { dir: { nome: 'Diretoria' } } });
+      };
     };
+    ver();
+  });
+}
+
+// Primeira tela no navegador: instalar o app
+function instalar() {
+  return new Promise(resolve => {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const seguir = () => { localStorage.setItem('kostta-navegador', '1'); resolve() };
+    const ver = () => {
+      const pronto = Boolean(convite);
+      tela(`<h1>Kostta RH</h1><p>Instale o Kostta RH neste ${ios || /android/i.test(navigator.userAgent) ? 'celular' : 'computador'}: ele abre em janela própria, com atalho na área de trabalho, como um programa.</p>
+        ${pronto ? '<button id="nv-instalar">Instalar o Kostta RH</button>'
+          : ios ? '<p class="nv-dica">No iPhone ou iPad, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>'
+          : '<p class="nv-dica">No Chrome ou Edge, clique no ícone de instalar no fim da barra de endereço, ou no menu <b>⋮ &gt; Transmitir, salvar e compartilhar &gt; Instalar página como app</b>.<br>Se já instalou, abra o Kostta RH pelo atalho.</p>'}
+        <button class="nv-link" id="nv-navegador">Continuar no navegador</button>`);
+      if (pronto) q('#nv-instalar').onclick = async () => {
+        convite.prompt();
+        const r = await convite.userChoice; convite = null;
+        if (r.outcome === 'accepted') tela('<h1>Instalado</h1><p>O Kostta RH foi instalado e abriu em uma janela própria. Pode fechar esta aba e usar o app pelo atalho.</p><button class="nv-link" id="nv-navegador">Continuar no navegador</button>');
+        else ver();
+        q('#nv-navegador').onclick = seguir;
+      };
+      q('#nv-navegador').onclick = seguir;
+    };
+    document.addEventListener('nv-convite', ver);
     ver();
   });
 }
@@ -280,6 +319,8 @@ export async function iniciar(exemplo) {
   };
   const falhaRede = e => !navigator.onLine || /fetch|network|Failed/i.test((e && e.message) || '');
   if (!navigator.onLine) { const r = semRede(); if (r) return r }
+  const doEmail = /access_token|error_description|type=/.test(location.hash + location.search);
+  if (!doEmail && !instalado() && !localStorage.getItem('kostta-navegador')) await instalar();
   const aviso = erroDoLink();
   if (!session) session = await pedirLogin(aviso);
   if (RECUPERAR) { await novaSenha(); history.replaceState(null, '', location.pathname) }
@@ -299,7 +340,7 @@ export async function iniciar(exemplo) {
   }
   if (!S) {
     if (a.nivel !== 'rh') { tela('<h1>Ainda sem dados</h1><p>O Gerente de RH ainda não carregou os cadastros no app. Tente mais tarde.</p>'); return new Promise(() => {}) }
-    S = await importar(exemplo);
+    S = await importar(exemplo, a.nome);
     tela('<h1>Enviando…</h1><p>Gravando os dados na nuvem. Não feche esta janela.</p>');
     await gravarAgora(S, true);
     S = await lerTudo();

@@ -67,6 +67,14 @@ if not m2:
     sys.exit('Não achei a constante SOBRE do protótipo.')
 js = js.replace(m2.group(0), "const SOBRE={nome:'App',ver:'%s',data:'%s',base:'Protótipo %s',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};" % (ver_app, m2.group(2), m2.group(1)))
 
+# 7b. Lojas vazias: texto de uso real, sem menção a testes.
+troca("Os dados foram zerados. Cadastre a primeira loja, depois os setores e horários e os funcionários, para montar o quadro que quer testar.",
+      "Comece pela primeira loja. Depois cadastre os setores e horários e os colaboradores.")
+troca('Carregar cópia<input type="file" id="impfile2"', 'Carregar arquivo de dados<input type="file" id="impfile2"', 2)
+
+# 7c. Sem lojas, Perfis continua acessível (liberar pedidos de acesso desde o primeiro dia).
+troca("if(!S.lojas.length&&r!=='lojas'){location.hash='lojas';return}", "if(!S.lojas.length&&!['lojas','perfis'].includes(r)){location.hash='lojas';return}")
+
 # 8. Estilos: style.css vem do protótipo; o que é só do app fica em app-extra.css.
 raiz = pathlib.Path(__file__).resolve().parent.parent
 mc = re.search(r'<style>\n?(.*?)</style>', src, re.S)

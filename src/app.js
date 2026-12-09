@@ -307,7 +307,7 @@ const mesNav=()=>`<div class="ctl"><button class="btn ghost sm" data-act="mes" d
 
 const V={};
 function testbar(){if(UI.perfil!=='editor'||MQ.matches)return '';
-  return `<div class="testbar"><div><b>Testes com o time</b><span>Versão nova? Comece carregando a cópia dos seus cadastros.</span></div><div class="ctl"><label class="btn sm" style="cursor:pointer">Carregar cópia<input type="file" id="impfile2" accept=".json,application/json" hidden></label><button class="btn ghost sm" data-act="exportar">Baixar cópia</button><button class="btn ghost sm" data-act="dados">Zerar ou restaurar</button></div></div>`}
+  return `<div class="testbar"><div><b>Testes com o time</b><span>Versão nova? Comece carregando a cópia dos seus cadastros.</span></div><div class="ctl"><label class="btn sm" style="cursor:pointer">Carregar arquivo de dados<input type="file" id="impfile2" accept=".json,application/json" hidden></label><button class="btn ghost sm" data-act="exportar">Baixar cópia</button><button class="btn ghost sm" data-act="dados">Zerar ou restaurar</button></div></div>`}
 V.painel=()=>{
   const d=parse(UI.dia),ss=setoresL(),L=loja();const tb=testbar();
   const quadro=ss.reduce((a,s)=>a+s.quadro,0),cad=ss.reduce((a,s)=>a+ativos(s.id).length,0);
@@ -608,7 +608,7 @@ V.setores=()=>{
   </tbody></table></div>`;
 };
 V.lojas=()=>`<div class="head"><div><h1>Lojas da rede</h1><p>Visão do quadro de cada loja: previsto e cadastrado por setor. Abra uma loja para ver o painel e a escala dela.</p></div><div class="ctl"><button class="btn ghost" data-act="contdir" data-edit>Destino da Diretoria</button><button class="btn ghost" data-act="dados" data-edit>Zerar ou restaurar dados</button><button class="btn" data-act="loja" data-edit>Nova loja</button></div></div>
-  ${S.lojas.length?'':`<div class="vazio"><h2>Nenhuma loja cadastrada</h2><p>Os dados foram zerados. Cadastre a primeira loja, depois os setores e horários e os funcionários, para montar o quadro que quer testar.</p><div class="ctl"><button class="btn" data-act="loja" data-edit>Cadastrar a primeira loja</button><label class="btn ghost" style="cursor:pointer" data-edit>Carregar cópia<input type="file" id="impfile2" accept=".json,application/json" hidden></label></div></div>`}${UI.perfil==='gerente'?'<p class="mut" style="margin-top:-6px">Como gerente de loja, você vê só a sua loja (aqui, a Loja 03). RH e Diretoria veem todas.</p>':''}<div class="cards">${visLojas().map(l=>{const ss=S.setores.filter(s=>s.lojaId===l.id);const q=ss.reduce((a,s)=>a+s.quadro,0),c=ss.reduce((a,s)=>a+ativos(s.id).length,0);
+  ${S.lojas.length?'':`<div class="vazio"><h2>Nenhuma loja cadastrada</h2><p>Comece pela primeira loja. Depois cadastre os setores e horários e os colaboradores.</p><div class="ctl"><button class="btn" data-act="loja" data-edit>Cadastrar a primeira loja</button><label class="btn ghost" style="cursor:pointer" data-edit>Carregar arquivo de dados<input type="file" id="impfile2" accept=".json,application/json" hidden></label></div></div>`}${UI.perfil==='gerente'?'<p class="mut" style="margin-top:-6px">Como gerente de loja, você vê só a sua loja (aqui, a Loja 03). RH e Diretoria veem todas.</p>':''}<div class="cards">${visLojas().map(l=>{const ss=S.setores.filter(s=>s.lojaId===l.id);const q=ss.reduce((a,s)=>a+s.quadro,0),c=ss.reduce((a,s)=>a+ativos(s.id).length,0);
   return `<article class="card${l.id===S.loja?' cur':''}"><h2>${esc(l.nome)}</h2><p>${esc(l.cidade)} · ${ss.length} setores · ${c} de ${q} no quadro<br>Notificações para: ${esc(l.ger.nome)}</p>${ss.map(s=>{const n=ativos(s.id).length;return `<div class="meter"><span>${esc(s.nome)}</span><div><i class="${n<s.quadro?'bad':''}" style="width:${s.quadro?Math.min(100,n/s.quadro*100):0}%"></i></div><span>${n}/${s.quadro}</span></div>`}).join('')||'<p>Sem setores ainda.</p>'}
   <div class="ctl" style="margin-top:12px"><button class="btn sm${l.id===S.loja?'':' ghost'}" data-act="abrir" data-id="${l.id}">Ver painel</button><button class="link" data-act="loja" data-id="${l.id}" data-edit>Editar</button></div></article>`}).join('')}</div>`;
 function calMes(fs){
@@ -679,7 +679,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
-const SOBRE={nome:'App',ver:'0.24',data:'09/12/2026',base:'Protótipo v22',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const SOBRE={nome:'App',ver:'0.26',data:'09/12/2026',base:'Protótipo v22',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
 function dlgSobre(){open(`<div class="sobre"><img src="${$('.brand img').src}" alt=""><h2>Kostta RH</h2><p>Mercado Kostta</p><p class="ver">${SOBRE.nome==='App'?'Versão':'Protótipo'} ${SOBRE.ver} · ${SOBRE.data}</p></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;
@@ -814,7 +814,7 @@ function render(){
   let h=location.hash.slice(1);if(h==='impressao')h='entrega';const r=ROUTES.includes(h)?h:'painel';
   if(UI.setor&&!setor(UI.setor))UI.setor='';
   if(S.lojas.length&&!S.lojas.some(l=>l.id===S.loja))S.loja=S.lojas[0].id;
-  if(!S.lojas.length&&r!=='lojas'){location.hash='lojas';return}
+  if(!S.lojas.length&&!['lojas','perfis'].includes(r)){location.hash='lojas';return}
   const rr=r==='quarentena'?'funcionarios':r;document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+rr));
   document.querySelectorAll('#tabs .grp').forEach(g=>{g.classList.toggle('on',!!g.querySelector('a.on'));g.classList.remove('open')});document.body.classList.remove('menu-open');$('#menuBtn').setAttribute('aria-expanded','false');
   {const a=document.querySelector('#tabs a.on'),g=a&&a.closest('.grp');$('#crumb').innerHTML=a?(g?esc(g.querySelector('.gbtn').textContent)+' › ':'')+'<b>'+esc(a.firstChild.textContent.trim())+'</b>'+(r==='quarentena'?' › <b>Desligados</b>':''):''}
