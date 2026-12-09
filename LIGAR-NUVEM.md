@@ -1,4 +1,4 @@
-# Ligar o app Escala Kostta à nuvem: passo a passo
+# Ligar o app Kostta RH à nuvem: passo a passo
 
 São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
@@ -27,9 +27,9 @@ Se der erro, tire um print e me mande.
 1. Ainda no Supabase, menu da esquerda: **Authentication**.
 2. Clique em **Emails** (em algumas telas aparece como "Email Templates").
 3. Abra o modelo **Magic Link**.
-4. No campo **Subject** (assunto), escreva: `Código de acesso - Escala Kostta`
+4. No campo **Subject** (assunto), escreva: `Código de acesso - Kostta RH`
 5. No campo do corpo da mensagem, apague o que tem e cole:
-   `<p>Seu código para entrar na Escala Kostta é: <b>{{ .Token }}</b></p>`
+   `<p>Seu código para entrar no Kostta RH é: <b>{{ .Token }}</b></p>`
    (o `{{ .Token }}` vira o código de 6 dígitos quando o e-mail é enviado).
 6. Clique em **Save**.
 7. Faça o mesmo no modelo **Confirm signup** (é o e-mail que vai na primeira vez de cada pessoa): mesmo assunto e mesmo texto com `{{ .Token }}`, e **Save**.

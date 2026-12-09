@@ -1,4 +1,4 @@
-# Escala de Trabalho Kostta
+# Kostta RH · Escala de Trabalho
 
 App do RH Mercado Kostta para escalas 5×2, remanejamentos, cadastros e entrega da escala. Instala como aplicativo no computador (Windows) e no celular (PWA).
 
@@ -22,7 +22,7 @@ npm run build    # gera a pasta dist para publicar
 ## Atualizar a partir de uma versão nova do protótipo
 
 ```
-python3 tools/sincronizar-prototipo.py caminho/escala-kostta-vN.html
+python3 tools/sincronizar-prototipo.py caminho/kostta-rh-vN.html
 npm run build
 ```
 

@@ -5,7 +5,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 
-const CACHE = 'kostta-escala-v1';
+const CACHE = 'kostta-rh-v1';
 const NIVEL_PERFIL = { rh: 'editor', dir: 'diretoria', ger: 'gerente' };
 const REDE = ['lojas', 'ref', 'fer', 'turnos', 'contatos', 'evSeed'];
 const POR_COLAB = ['occ', 'he', 'aj']; // chaves "idColaborador|data"

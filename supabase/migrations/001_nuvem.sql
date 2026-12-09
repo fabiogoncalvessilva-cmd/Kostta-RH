@@ -1,4 +1,4 @@
--- Escala de Trabalho Kostta: banco da fase 1 (app 0.18)
+-- Kostta RH · Escala de Trabalho: banco da fase 1 (app 0.18)
 -- Rode inteiro no Supabase: SQL Editor > New query > colar > Run.
 -- Pode rodar de novo sem perder dados (só cria o que falta e recria as regras).
 --

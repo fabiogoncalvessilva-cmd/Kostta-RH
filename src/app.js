@@ -72,8 +72,8 @@ function seed(){
   return S;
 }
 let S;const NV=await nuvem.iniciar(()=>seed());let NV_US=null;
-if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-escala-v1'))||{}).loja}catch(e){}}
-else{try{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}
+if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-rh-v1'))||{}).loja}catch(e){}}
+else{try{S=JSON.parse(localStorage.getItem('kostta-rh-v1')||localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}
 if(!S||!S.lojas)S=seed();}
 const norm=()=>{if(!S.cand){S.cand=seedCand();seedExp(S)}S.contatos=S.contatos||{dir:{nome:'Diretoria',zap:''}};S.lojas.forEach(l=>{l.ger=l.ger||{nome:'Gerência '+l.nome,zap:''}});S.he=S.he||{};S.aj=S.aj||{};S.ajustes=S.ajustes||[];S.versoes=S.versoes||[];migrarHorarios();if(!S.org){S.org=[];S.lojas.forEach(l=>orgPadrao(l.id))}if(!S.evSeed){S.evSeed=1;if(S.lojas.some(l=>l.id==='l3'))S.fer.push({id:uid(),data:'2026-12-14',nome:'Inventário anual',tipo:'Evento da loja',lojas:'l3',fechada:false,hor:{A:'',I:'',F:''},obs:'Contagem após o fechamento; reforço no fechamento'})}S.usuarios=S.usuarios||[{id:'u1',nome:'Fábio',email:'rh@kostta.example',nivel:'rh',lojas:'all'},{id:'u2',nome:'Diretoria Kostta',email:'diretoria@kostta.example',nivel:'dir',lojas:'all'},...S.lojas.map((l,i)=>({id:'u'+(3+i),nome:'Gerência '+l.nome,email:'gerencia'+(l.cod||i)+'@kostta.example',nivel:'ger',lojas:l.id}))]};norm();
 let VER=0;
@@ -102,10 +102,10 @@ const horaF=(f,s,t,d,fe)=>{const sun=d.getDay()===0,H=HOR(sun?f.hDom:f.hSem);if(
 const MQ=matchMedia('(max-width:760px)');
 const isRO=()=>UI.perfil!=='editor'||MQ.matches;
 const PERF={editor:{nome:'Gerente de RH',msg:'Gerente de RH (editor): altera escalas, cadastros e perfis de todas as lojas.'},diretoria:{nome:'Diretoria',msg:'Diretoria: consulta todas as lojas e relatórios, sem alterar.'},gerente:{nome:'Gerente de loja',msg:'Gerente da Loja 03: consulta a própria loja, sem alterar.'}};
-const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};
+const persist=()=>{try{localStorage.setItem('kostta-rh-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};
 const nvUsuarios=()=>{if(NV&&NV_US)S.usuarios=NV_US.slice()};
 if(NV){NV_US=S.usuarios;UI.perfil=NV.perfil;if(NV.acesso.nivel==='ger'&&NV.acesso.loja_id)S.loja=NV.acesso.loja_id;if(!S.lojas.some(l=>l.id===S.loja))S.loja=S.lojas[0]&&S.lojas[0].id;
-  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}VER++;render()})}
+  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-rh-v1',JSON.stringify(S))}catch(e){}VER++;render()})}
 let UNDO=[],SNAP=null,DIRTY=0;
 const save=()=>{VER++;if(!DIRTY)persist()};
 const foto=()=>JSON.stringify({occ:S.occ,he:S.he,aj:S.aj,ajustes:S.ajustes,hist:S.hist,func:S.func,versoes:S.versoes});
@@ -678,7 +678,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
-const SOBRE={nome:'App',ver:'0.20',data:'09/12/2026',base:'Protótipo v20',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const SOBRE={nome:'App',ver:'0.21',data:'09/12/2026',base:'Protótipo v21',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
 function dlgSobre(){open(`<div class="sobre"><img src="${$('.brand img').src}" alt=""><h2>Escala de Trabalho</h2><p>RH Mercado Kostta</p><p class="ver">${SOBRE.nome==='App'?'Versão':'Protótipo'} ${SOBRE.ver} · ${SOBRE.data}</p></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;
@@ -885,7 +885,7 @@ document.addEventListener('click',e=>{
   else if(a==='delfer'){const fid=onOk&&onOk.id;const x=S.fer.find(f=>f.id===fid);S.fer=S.fer.filter(f=>f.id!==fid);x&&log(`Excluiu o feriado ${x.nome}`);save();close();render();toast('Feriado excluído.')}
   else if(a==='reset'){if(dlg.contains(b)&&!confirma(b,'Confirmar: restaurar exemplo'))return;S=seed();norm();nvUsuarios();novoInicio();persist();VER++;close();location.hash='painel';render();toast('Dados de exemplo restaurados.')}
   else if(a==='dados'&&!ro)dlgDados();
-  else if(a==='exportar'){const nome='kostta-escala-'+TK+'.json',txt=JSON.stringify(S,null,1);
+  else if(a==='exportar'){const nome='kostta-rh-'+TK+'.json',txt=JSON.stringify(S,null,1);
     (DL?DL.save({filename:nome,data:txt}).then(()=>toast('Cópia baixada. Use "Carregar cópia" para voltar a ela.'),()=>toast('Download cancelado.')):Promise.resolve(baixar(nome,txt)))}
   else if(a==='zerar'&&!ro){if(!confirma(b,'Confirmar: apagar tudo'))return;const fer=$('#kfer').checked?S.fer:[];const dir=S.contatos&&S.contatos.dir;
     S={lojas:[],setores:[],horarios:[],org:[],func:[],occ:{},ref:S.ref||'2026-12-06',hist:[],fer,cand:[],loja:'',contatos:{dir:dir||{nome:'Diretoria'}}};norm();nvUsuarios();novoInicio();

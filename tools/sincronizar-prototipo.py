@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gera src/app.js a partir do protótipo (arquivo .html) e liga o banco na nuvem.
 
-Uso: python3 tools/sincronizar-prototipo.py caminho/escala-kostta-vN.html
+Uso: python3 tools/sincronizar-prototipo.py caminho/kostta-rh-vN.html
 Cada ajuste abaixo procura um trecho exato do protótipo; se o protótipo mudar
 esse trecho, o script para e avisa, em vez de gerar um app quebrado.
 """
@@ -21,17 +21,17 @@ def troca(antes, depois, vezes=1):
     js = js.replace(antes, depois)
 
 # 1. Abrir pela nuvem (login, leitura, importação); sem nuvem configurada, segue como antes.
-troca("let S;\ntry{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();",
+troca("let S;\ntry{S=JSON.parse(localStorage.getItem('kostta-rh-v1')||localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();",
       "let S;const NV=await nuvem.iniciar(()=>seed());let NV_US=null;\n"
-      "if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-escala-v1'))||{}).loja}catch(e){}}\n"
-      "else{try{S=JSON.parse(localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();}")
+      "if(NV){S=NV.S;try{S.loja=(JSON.parse(localStorage.getItem('kostta-rh-v1'))||{}).loja}catch(e){}}\n"
+      "else{try{S=JSON.parse(localStorage.getItem('kostta-rh-v1')||localStorage.getItem('kostta-escala-v1'))}catch(e){S=null}\nif(!S||!S.lojas)S=seed();}")
 
 # 2. Gravar na nuvem junto com a cópia local.
-troca("const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}};",
-      "const persist=()=>{try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};\n"
+troca("const persist=()=>{try{localStorage.setItem('kostta-rh-v1',JSON.stringify(S))}catch(e){}};",
+      "const persist=()=>{try{localStorage.setItem('kostta-rh-v1',JSON.stringify(S))}catch(e){}if(NV){NV_US=S.usuarios;nuvem.salvar(S)}};\n"
       "const nvUsuarios=()=>{if(NV&&NV_US)S.usuarios=NV_US.slice()};\n"
       "if(NV){NV_US=S.usuarios;UI.perfil=NV.perfil;if(NV.acesso.nivel==='ger'&&NV.acesso.loja_id)S.loja=NV.acesso.loja_id;if(!S.lojas.some(l=>l.id===S.loja))S.loja=S.lojas[0]&&S.lojas[0].id;\n"
-      "  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-escala-v1',JSON.stringify(S))}catch(e){}VER++;render()})}")
+      "  nuvem.quandoMudarFora(x=>{const l=S.loja;S=x;S.loja=l;norm();NV_US=S.usuarios;try{localStorage.setItem('kostta-rh-v1',JSON.stringify(S))}catch(e){}VER++;render()})}")
 
 # 3. Carregar cópia, zerar e restaurar exemplo não mexem nos acessos de quem entra no app.
 troca("norm();novoInicio();", "norm();nvUsuarios();novoInicio();", 3)
