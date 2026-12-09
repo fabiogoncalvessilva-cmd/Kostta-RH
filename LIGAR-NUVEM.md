@@ -49,7 +49,7 @@ Observação: o Supabase gratuito envia poucos e-mails por hora. Para testar com
 ## Depois: primeiro acesso
 
 1. Abra https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/ no Chrome do computador.
-2. Digite seu e-mail e clique em **Receber código**. Abra o e-mail, copie o código e digite no app.
+2. Digite seu e-mail e clique em **Receber link de acesso**. Abra o e-mail, copie o código e digite no app.
 3. Como o banco está vazio, o app pede a cópia. Escolha o arquivo `.json` baixado na v18 em **Testes com o time > Baixar cópia** e clique em **Carregar cópia**.
 4. Para instalar: no Chrome, clique no ícone de instalar na barra de endereço (um monitor com seta) e confirme. No celular, abra o endereço e use "Adicionar à tela inicial".
 5. Cadastre os outros acessos em **Cadastros e ajustes > Perfis**, com o e-mail de cada pessoa.

@@ -109,9 +109,9 @@ function pedirLogin(aviso = '') {
   return new Promise(resolve => {
     const sub = sb.auth.onAuthStateChange((ev, sess) => { if (sess) { sub.data.subscription.unsubscribe(); resolve(sess) } });
     const passo1 = (msg = '') => {
-      tela(`<h1>Escala de Trabalho</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um código de 6 dígitos (ou um link) para entrar, sem senha.</p>
+      tela(`<h1>Escala de Trabalho</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um link para entrar, sem senha.</p>
         <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${localStorage.getItem('kostta-email') || ''}">
-        <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber código</button>`);
+        <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber link de acesso</button>`);
       const ir = async () => {
         const email = q('#nv-email').value.trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
@@ -123,7 +123,7 @@ function pedirLogin(aviso = '') {
       q('#nv-enviar').onclick = ir; q('#nv-email').onkeydown = e => { if (e.key === 'Enter') ir() };
     };
     const passo2 = (email, msg = '') => {
-      tela(`<h1>Confira seu e-mail</h1><p>Enviamos um e-mail para <b>${email}</b>. Digite aqui o código de 6 dígitos, ou clique no link do e-mail. Se chegar mais de um e-mail, use sempre o último.</p>
+      tela(`<h1>Confira seu e-mail</h1><p>Enviamos um e-mail para <b>${email}</b>. Abra o e-mail <b>neste computador</b> e clique no link (\"Log In\" ou \"Confirm your email\"): o app abre já conectado. Se chegar mais de um e-mail, use o último.</p><p style=\"font-size:14px\">Se o e-mail trouxer um código, digite aqui:</p>
         <label for="nv-cod">Código</label><input type="text" id="nv-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
         <p class="nv-erro">${msg}</p><button id="nv-ok">Entrar</button><button class="nv-sec" id="nv-volta">Usar outro e-mail</button>`);
       const ok = async () => {
