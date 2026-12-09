@@ -95,6 +95,10 @@ const css = `
 .nv-caixa .nv-ok{color:#1b7f3b;font-size:14px;margin:0 0 8px}
 .nv-caixa .nv-erro{color:#c62828;font-size:14px;min-height:20px;margin:0 0 8px}
 .nv-caixa .nv-dica{font-size:14px;color:#333;background:#f6f6f6;border-radius:10px;padding:12px;margin:0 0 10px}
+.nv-caixa .nv-centro{text-align:center}
+.nv-caixa h1.nv-centro{margin-bottom:22px}
+.nv-caixa:has(.nv-centro) img{margin:0 auto 16px}
+.nv-caixa:has(.nv-centro) .nv-link{display:block;width:auto;margin:4px auto 0}
 .nv-caixa small{display:block;color:#777;font-size:13px;margin-top:8px}
 .nv-status{font-size:13px;opacity:.85}
 `;
@@ -258,15 +262,15 @@ function instalar() {
     const seguir = () => { localStorage.setItem('kostta-navegador', '1'); resolve() };
     const ver = () => {
       const pronto = Boolean(convite);
-      tela(`<h1>Kostta RH</h1><p>Instale o Kostta RH neste ${ios || /android/i.test(navigator.userAgent) ? 'celular' : 'computador'}: ele abre em janela própria, com atalho na área de trabalho, como um programa.</p>
-        ${pronto ? '<button id="nv-instalar">Instalar o Kostta RH</button>'
-          : ios ? '<p class="nv-dica">No iPhone ou iPad, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>'
-          : '<p class="nv-dica">No Chrome ou Edge, clique no ícone de instalar no fim da barra de endereço, ou no menu <b>⋮ &gt; Transmitir, salvar e compartilhar &gt; Instalar página como app</b>.<br>Se já instalou, abra o Kostta RH pelo atalho.</p>'}
+      tela(`<h1 class="nv-centro">Instalar Kostta RH neste dispositivo?</h1>
+        ${pronto ? '<button id="nv-instalar">Instalar</button>'
+          : ios ? '<p class="nv-dica">Toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.</p>'
+          : '<p class="nv-dica">Clique no ícone de instalar no fim da barra de endereço. Se já instalou, abra o Kostta RH pelo atalho.</p>'}
         <button class="nv-link" id="nv-navegador">Continuar no navegador</button>`);
       if (pronto) q('#nv-instalar').onclick = async () => {
         convite.prompt();
         const r = await convite.userChoice; convite = null;
-        if (r.outcome === 'accepted') tela('<h1>Instalado</h1><p>O Kostta RH foi instalado e abriu em uma janela própria. Pode fechar esta aba e usar o app pelo atalho.</p><button class="nv-link" id="nv-navegador">Continuar no navegador</button>');
+        if (r.outcome === 'accepted') tela('<h1 class="nv-centro">Kostta RH instalado</h1><p class="nv-centro">Pode fechar esta aba.</p><button class="nv-link" id="nv-navegador">Continuar no navegador</button>');
         else ver();
         q('#nv-navegador').onclick = seguir;
       };
