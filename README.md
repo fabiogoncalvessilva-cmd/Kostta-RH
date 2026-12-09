@@ -13,7 +13,7 @@ npm run build    # gera a pasta dist para publicar
 ## Estado atual (0.18)
 
 - Mesmo conteúdo do protótipo v18, como app instalável, com login e dados na nuvem (Supabase).
-- Para ligar o banco e publicar, siga [LIGAR-NUVEM.md](LIGAR-NUVEM.md).
+- Publicado pelo GitHub Pages (.github/workflows/pages.yml). Para ligar o banco e publicar, siga [LIGAR-NUVEM.md](LIGAR-NUVEM.md).
 - `src/nuvem.js`: login por código no e-mail, leitura, gravação com aviso de conflito e importação da cópia `.json`.
 - `src/config.js`: endereço do projeto e chave publicável (pública por natureza; a proteção é o RLS do banco).
 - `supabase/migrations/001_nuvem.sql`: tabelas, regras de acesso por perfil e histórico automático.

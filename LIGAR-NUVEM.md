@@ -5,7 +5,7 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 **Por que cada parte existe**
 - **Parte A (Supabase):** o Supabase é o banco onde os dados vão ficar. Hoje ele está vazio, sem nenhuma "gaveta". O arquivo `001_nuvem.sql` cria essas gavetas (tabelas) e as regras de quem vê o quê.
 - **Parte B (Supabase):** o app pede um código no e-mail para entrar. Aqui você só ajusta o texto desse e-mail.
-- **Parte C (Vercel):** o código está no GitHub, mas o GitHub só guarda. A Vercel pega o código e coloca o app num endereço de internet, para abrir e instalar no computador e no celular.
+- **Parte C (GitHub Pages):** como no Kostta-Loja, o próprio GitHub publica as telas do app num endereço de internet, para abrir e instalar no computador e no celular. Os dados continuam no Supabase.
 
 ---
 
@@ -35,22 +35,22 @@ Se der erro, tire um print e me mande.
 
 Observação: o Supabase gratuito envia poucos e-mails por hora. Para testar com você e a gerente de RH, basta. Antes de liberar para todas as lojas, configuramos o e-mail da empresa para fazer o envio.
 
-## Parte C: colocar o app no ar (10 minutos)
+## Parte C: colocar o app no ar pelo GitHub Pages (5 minutos)
 
-1. Entre em **vercel.com** e clique em **Sign Up**. Escolha **Hobby** (gratuito) e **Continue with GitHub**, usando a mesma conta do GitHub.
-2. Na tela inicial da Vercel, clique em **Add New... > Project**.
-3. Na lista **Import Git Repository**, ache **Kostta-RH** e clique em **Import**. Se ele não aparecer, clique em "Adjust GitHub App Permissions" e marque o Kostta-RH.
-4. Na tela seguinte, não mude nada (a Vercel reconhece sozinha que é um app Vite). Clique em **Deploy**.
-5. Espere 1 a 2 minutos. Aparece "Congratulations" e uma imagem do app. Clique em **Continue to Dashboard**.
-6. Em **Domains**, aparece o endereço, algo como `kostta-rh.vercel.app`. Copie.
-7. Volte ao Supabase: **Authentication > URL Configuration**. Em **Site URL**, cole o endereço com `https://` na frente (ex.: `https://kostta-rh.vercel.app`) e clique em **Save**.
+1. Abra **github.com/fabiogoncalvessilva-cmd/Kostta-RH** e clique em **Settings** (engrenagem, no alto, à direita das abas).
+2. **Deixar público:** em **General**, role até o fim, na área vermelha **Danger Zone**. Clique em **Change visibility > Change to public** e confirme. (O código não tem senha nem dado de ninguém; os dados ficam protegidos pelo login do Supabase.)
+3. **Ligar o Pages:** no menu da esquerda, clique em **Pages**. Em **Build and deployment > Source**, escolha **GitHub Actions**.
+4. **Publicar:** clique na aba **Actions** (no alto). Na esquerda, clique em **Publicar no GitHub Pages** e depois no botão **Run workflow > Run workflow**.
+5. Espere uns 2 minutos, até aparecer o sinal verde ✓. O app fica em:
+   **https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/**
+6. Volte ao Supabase: **Authentication > URL Configuration**. Em **Site URL**, cole esse endereço e clique em **Save**. Em **Redirect URLs**, clique em **Add URL**, cole o mesmo endereço e salve.
 
 ## Depois: primeiro acesso
 
-1. Abra o endereço no Chrome do computador.
+1. Abra https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/ no Chrome do computador.
 2. Digite seu e-mail e clique em **Receber código**. Abra o e-mail, copie o código e digite no app.
 3. Como o banco está vazio, o app pede a cópia. Escolha o arquivo `.json` baixado na v18 em **Testes com o time > Baixar cópia** e clique em **Carregar cópia**.
 4. Para instalar: no Chrome, clique no ícone de instalar na barra de endereço (um monitor com seta) e confirme. No celular, abra o endereço e use "Adicionar à tela inicial".
 5. Cadastre os outros acessos em **Cadastros e ajustes > Perfis**, com o e-mail de cada pessoa.
 
-Daqui para frente, cada vez que eu subir uma melhoria no GitHub, a Vercel atualiza o app sozinha.
+Daqui para frente, cada vez que eu subir uma melhoria no GitHub, o app se atualiza sozinho.

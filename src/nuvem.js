@@ -85,7 +85,7 @@ function tela(html) {
   }
   let t = document.getElementById('nv-tela');
   if (!t) { t = document.createElement('div'); t.id = 'nv-tela'; t.className = 'nv-tela'; document.body.appendChild(t) }
-  t.innerHTML = `<div class="nv-caixa"><img src="/icons/icon-192.png" alt="RH Mercado Kostta">${html}</div>`;
+  t.innerHTML = `<div class="nv-caixa"><img src="${import.meta.env.BASE_URL}icons/icon-192.png" alt="RH Mercado Kostta">${html}</div>`;
   return t;
 }
 const fecharTela = () => document.getElementById('nv-tela')?.remove();
@@ -102,7 +102,7 @@ function pedirLogin() {
         const email = q('#nv-email').value.trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
         q('#nv-enviar').disabled = true; q('.nv-erro').textContent = 'Enviando…';
-        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/' } });
+        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
         if (error) { passo1('Não foi possível enviar o código: ' + error.message); return }
         localStorage.setItem('kostta-email', email); passo2(email);
       };
