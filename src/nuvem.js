@@ -72,7 +72,7 @@ const css = `
 .nv-caixa img{width:64px;height:64px;border-radius:50%;display:block;margin-bottom:12px}
 .nv-caixa h1{font-size:22px;margin:0 0 4px}.nv-caixa p{color:#555;font-size:15px;margin:0 0 16px;line-height:1.45}
 .nv-caixa label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
-.nv-caixa input[type=email],.nv-caixa input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid #ccc;border-radius:10px;margin-bottom:12px}
+.nv-caixa input[type=email],.nv-caixa input[type=text],.nv-caixa input[type=password]{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid #ccc;border-radius:10px;margin-bottom:12px}
 .nv-caixa button{font:inherit;font-weight:700;font-size:16px;width:100%;padding:12px;border-radius:10px;border:0;background:#f28a1a;color:#111;cursor:pointer;margin-bottom:8px}
 .nv-caixa button.nv-sec{background:#fff;border:1px solid #111}
 .nv-caixa .nv-erro{color:#c62828;font-size:14px;min-height:20px;margin:0 0 8px}
@@ -108,36 +108,70 @@ function msgErro(e) {
 function pedirLogin(aviso = '') {
   return new Promise(resolve => {
     const sub = sb.auth.onAuthStateChange((ev, sess) => { if (sess) { sub.data.subscription.unsubscribe(); resolve(sess) } });
-    const passo1 = (msg = '') => {
-      tela(`<h1>Kostta RH</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um link para entrar, sem senha.</p>
-        <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${localStorage.getItem('kostta-email') || ''}">
-        <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber link de acesso</button>`);
+    const emailSalvo = () => localStorage.getItem('kostta-email') || '';
+    // Entrada normal: e-mail e senha
+    const entrar = (msg = '') => {
+      tela(`<h1>Kostta RH</h1><p>Entre com o seu e-mail e a sua senha.</p>
+        <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="username" value="${emailSalvo()}">
+        <label for="nv-senha">Senha</label><input type="password" id="nv-senha" autocomplete="current-password">
+        <p class="nv-erro">${msg}</p><button id="nv-entrar">Entrar</button>
+        <button class="nv-sec" id="nv-primeiro">Primeiro acesso ou esqueci a senha</button>`);
+      const ir = async () => {
+        const email = q('#nv-email').value.trim().toLowerCase(), password = q('#nv-senha').value;
+        if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
+        if (!password) { q('.nv-erro').textContent = 'Digite a sua senha.'; return }
+        q('#nv-entrar').disabled = true; q('.nv-erro').textContent = 'Entrando…';
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        localStorage.setItem('kostta-email', email);
+        if (error) entrar(/confirm/i.test(error.message) ? 'Este e-mail ainda não foi confirmado. Use "Primeiro acesso ou esqueci a senha".' : 'E-mail ou senha incorretos. Se é o seu primeiro acesso, use o botão abaixo.');
+      };
+      q('#nv-entrar').onclick = ir; q('#nv-senha').onkeydown = e => { if (e.key === 'Enter') ir() };
+      q('#nv-primeiro').onclick = () => link();
+      (emailSalvo() ? q('#nv-senha') : q('#nv-email')).focus();
+    };
+    // Primeiro acesso ou senha esquecida: link por e-mail e depois cria a senha
+    const link = (msg = '') => {
+      tela(`<h1>Primeiro acesso</h1><p>Você recebe um e-mail com um link. Ao clicar, o app abre e pede para você criar a sua senha. Isso só é preciso uma vez.</p>
+        <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${emailSalvo()}">
+        <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber link de acesso</button><button class="nv-sec" id="nv-volta">Voltar</button>`);
       const ir = async () => {
         const email = q('#nv-email').value.trim().toLowerCase();
         if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
         q('#nv-enviar').disabled = true; q('.nv-erro').textContent = 'Enviando…';
         const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-        if (error) { passo1(msgErro(error)); return }
-        localStorage.setItem('kostta-email', email); passo2(email);
+        if (error) { link(msgErro(error)); return }
+        localStorage.setItem('kostta-email', email); localStorage.setItem('kostta-pediu-link', email);
+        tela(`<h1>Confira seu e-mail</h1><p>Enviamos um link para <b>${email}</b>. Abra o e-mail <b>neste computador</b> e clique no link: o app abre e pede a sua nova senha.</p><button class="nv-sec" id="nv-volta">Voltar</button>`);
+        q('#nv-volta').onclick = () => entrar();
       };
       q('#nv-enviar').onclick = ir; q('#nv-email').onkeydown = e => { if (e.key === 'Enter') ir() };
+      q('#nv-volta').onclick = () => entrar();
     };
-    const passo2 = (email, msg = '') => {
-      tela(`<h1>Confira seu e-mail</h1><p>Enviamos um e-mail para <b>${email}</b>. Abra o e-mail <b>neste computador</b> e clique no link (\"Log In\" ou \"Confirm your email\"): o app abre já conectado. Se chegar mais de um e-mail, use o último.</p><p style=\"font-size:14px\">Se o e-mail trouxer um código, digite aqui:</p>
-        <label for="nv-cod">Código</label><input type="text" id="nv-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
-        <p class="nv-erro">${msg}</p><button id="nv-ok">Entrar</button><button class="nv-sec" id="nv-volta">Usar outro e-mail</button>`);
+    entrar(aviso);
+  });
+}
+
+// Depois de entrar pelo link, pede uma senha (uma vez só)
+function criarSenha() {
+  return new Promise(resolve => {
+    const ver = (msg = '') => {
+      tela(`<h1>Crie a sua senha</h1><p>Daqui para frente você entra com o seu e-mail e esta senha.</p>
+        <label for="nv-s1">Nova senha (mínimo 8 caracteres)</label><input type="password" id="nv-s1" autocomplete="new-password">
+        <label for="nv-s2">Repita a senha</label><input type="password" id="nv-s2" autocomplete="new-password">
+        <p class="nv-erro">${msg}</p><button id="nv-salvar">Salvar senha e entrar</button>`);
       const ok = async () => {
-        const token = q('#nv-cod').value.replace(/\D/g, '');
-        if (token.length < 6) { q('.nv-erro').textContent = 'Digite o código que chegou no e-mail.'; return }
-        q('#nv-ok').disabled = true;
-        const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
-        if (error) passo2(email, 'Código inválido ou vencido. Confira ou peça outro.');
+        const a = q('#nv-s1').value, b = q('#nv-s2').value;
+        if (a.length < 8) { q('.nv-erro').textContent = 'A senha precisa ter pelo menos 8 caracteres.'; return }
+        if (a !== b) { q('.nv-erro').textContent = 'As duas senhas estão diferentes.'; return }
+        q('#nv-salvar').disabled = true;
+        const { error } = await sb.auth.updateUser({ password: a, data: { senha_definida: true } });
+        if (error) { ver(/same|different/i.test(error.message) ? 'Escolha uma senha diferente da anterior.' : 'Não foi possível salvar: ' + error.message); return }
+        resolve();
       };
-      q('#nv-ok').onclick = ok; q('#nv-cod').onkeydown = e => { if (e.key === 'Enter') ok() };
-      q('#nv-volta').onclick = () => passo1();
-      q('#nv-cod').focus();
+      q('#nv-salvar').onclick = ok; q('#nv-s2').onkeydown = e => { if (e.key === 'Enter') ok() };
+      q('#nv-s1').focus();
     };
-    passo1(aviso);
+    ver();
   });
 }
 
@@ -212,6 +246,9 @@ export async function iniciar(exemplo) {
   if (!navigator.onLine) { const r = semRede(); if (r) return r }
   const aviso = erroDoLink();
   if (!session) session = await pedirLogin(aviso);
+  // Primeiro acesso ou senha esquecida: quem entrou pelo link cria a senha
+  const pediuLink = localStorage.getItem('kostta-pediu-link') === (session.user.email || '').toLowerCase();
+  if (!(session.user.user_metadata || {}).senha_definida || pediuLink) { await criarSenha(); localStorage.removeItem('kostta-pediu-link') }
   tela('<h1>Abrindo…</h1><p>Carregando os dados da nuvem.</p>');
   const email = (session.user.email || '').toLowerCase();
   const { data: a, error } = await sb.from('acessos').select('email,nome,nivel,loja_id').eq('email', email).maybeSingle();

@@ -22,19 +22,11 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
 Se der erro, tire um print e me mande.
 
-## Parte B: e-mail com o código de entrada (3 minutos)
+## Parte B: entrada com e-mail e senha
 
-1. Ainda no Supabase, menu da esquerda: **Authentication**.
-2. Clique em **Emails** (em algumas telas aparece como "Email Templates").
-3. Abra o modelo **Magic Link**.
-4. No campo **Subject** (assunto), escreva: `Código de acesso - Kostta RH`
-5. No campo do corpo da mensagem, apague o que tem e cole:
-   `<p>Seu código para entrar no Kostta RH é: <b>{{ .Token }}</b></p>`
-   (o `{{ .Token }}` vira o código de 6 dígitos quando o e-mail é enviado).
-6. Clique em **Save**.
-7. Faça o mesmo no modelo **Confirm signup** (é o e-mail que vai na primeira vez de cada pessoa): mesmo assunto e mesmo texto com `{{ .Token }}`, e **Save**.
-
-Observação: o Supabase gratuito envia poucos e-mails por hora. Para testar com você e a gerente de RH, basta. Antes de liberar para todas as lojas, configuramos o e-mail da empresa para fazer o envio.
+- Cada pessoa entra com e-mail e senha. Na primeira vez, clica em **Primeiro acesso ou esqueci a senha**, recebe um link no e-mail, clica e cria a senha. Só é preciso uma vez.
+- O Supabase grátis envia só 2 e-mails por hora. Para cadastrar várias pessoas no mesmo dia, faça com calma, ou crie a senha delas pelo arquivo `003_minha_senha.sql` (trocando o e-mail e a senha).
+- Os modelos de e-mail não podem ser editados no plano grátis. Não é preciso mexer neles.
 
 ## Parte C: colocar o app no ar pelo GitHub Pages (5 minutos)
 
@@ -49,7 +41,7 @@ Observação: o Supabase gratuito envia poucos e-mails por hora. Para testar com
 ## Depois: primeiro acesso
 
 1. Abra https://fabiogoncalvessilva-cmd.github.io/Kostta-RH/ no Chrome do computador.
-2. Digite seu e-mail e clique em **Receber link de acesso**. Abra o e-mail, copie o código e digite no app.
+2. Entre com e-mail e senha (veja a Parte B).
 3. Como o banco está vazio, o app pede a cópia. Escolha o arquivo `.json` baixado na v18 em **Testes com o time > Baixar cópia** e clique em **Carregar cópia**.
 4. Para instalar: no Chrome, clique no ícone de instalar na barra de endereço (um monitor com seta) e confirme. No celular, abra o endereço e use "Adicionar à tela inicial".
 5. Cadastre os outros acessos em **Cadastros e ajustes > Perfis**, com o e-mail de cada pessoa.
