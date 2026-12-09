@@ -4,7 +4,7 @@ São três partes. Nenhuma mexe no código: é tudo clicando em sites.
 
 **Por que cada parte existe**
 - **Parte A (Supabase):** o Supabase é o banco onde os dados vão ficar. Hoje ele está vazio, sem nenhuma "gaveta". O arquivo `001_nuvem.sql` cria essas gavetas (tabelas) e as regras de quem vê o quê.
-- **Parte B (Supabase):** o app pede um código no e-mail para entrar. Aqui você só ajusta o texto desse e-mail.
+- **Parte B (entrada):** cada pessoa entra com e-mail e senha; o e-mail só é usado no primeiro acesso.
 - **Parte C (GitHub Pages):** como no Kostta-Loja, o próprio GitHub publica as telas do app num endereço de internet, para abrir e instalar no computador e no celular. Os dados continuam no Supabase.
 
 ---
