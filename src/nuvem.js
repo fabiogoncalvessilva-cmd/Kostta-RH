@@ -13,7 +13,7 @@ const FORA = ['usuarios', 'loja'];      // acessos vão para a tabela; loja é a
 
 export const ativo = Boolean(SUPABASE_URL && SUPABASE_CHAVE);
 const sb = ativo ? createClient(SUPABASE_URL, SUPABASE_CHAVE, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' }
 }) : null;
 
 let acesso = null;            // { email, nome, nivel, loja_id }
@@ -91,11 +91,25 @@ function tela(html) {
 const fecharTela = () => document.getElementById('nv-tela')?.remove();
 const q = s => document.querySelector('#nv-tela ' + s);
 
-function pedirLogin() {
+// Erro vindo do link do e-mail (link vencido ou já usado) e limpeza do endereço.
+function erroDoLink() {
+  const u = new URL(location.href), h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const tem = u.searchParams.get('error_description') || h.get('error_description') || u.searchParams.get('code');
+  if (u.search) history.replaceState(null, '', u.pathname + (h.get('error') ? '' : location.hash));
+  if (h.get('error')) history.replaceState(null, '', u.pathname);
+  return tem ? 'O link do e-mail venceu ou já foi usado. Peça um código novo abaixo.' : '';
+}
+function msgErro(e) {
+  const m = (e && e.message) || '';
+  if (/rate|limit|too many|seconds/i.test(m)) return 'Muitos pedidos em pouco tempo. Espere alguns minutos e use o último e-mail que chegou.';
+  return 'Não foi possível enviar o código: ' + m;
+}
+
+function pedirLogin(aviso = '') {
   return new Promise(resolve => {
     const sub = sb.auth.onAuthStateChange((ev, sess) => { if (sess) { sub.data.subscription.unsubscribe(); resolve(sess) } });
     const passo1 = (msg = '') => {
-      tela(`<h1>Escala de Trabalho</h1><p>Entre com o seu e-mail. Você recebe um código de 6 dígitos para entrar, sem senha.</p>
+      tela(`<h1>Escala de Trabalho</h1><p>Entre com o seu e-mail. Você recebe um e-mail com um código de 6 dígitos (ou um link) para entrar, sem senha.</p>
         <label for="nv-email">E-mail</label><input type="email" id="nv-email" autocomplete="email" value="${localStorage.getItem('kostta-email') || ''}">
         <p class="nv-erro">${msg}</p><button id="nv-enviar">Receber código</button>`);
       const ir = async () => {
@@ -103,13 +117,13 @@ function pedirLogin() {
         if (!/^\S+@\S+\.\S+$/.test(email)) { q('.nv-erro').textContent = 'Informe um e-mail válido.'; return }
         q('#nv-enviar').disabled = true; q('.nv-erro').textContent = 'Enviando…';
         const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-        if (error) { passo1('Não foi possível enviar o código: ' + error.message); return }
+        if (error) { passo1(msgErro(error)); return }
         localStorage.setItem('kostta-email', email); passo2(email);
       };
       q('#nv-enviar').onclick = ir; q('#nv-email').onkeydown = e => { if (e.key === 'Enter') ir() };
     };
     const passo2 = (email, msg = '') => {
-      tela(`<h1>Confira seu e-mail</h1><p>Enviamos um código para <b>${email}</b>. Digite aqui ou toque no link do e-mail.</p>
+      tela(`<h1>Confira seu e-mail</h1><p>Enviamos um e-mail para <b>${email}</b>. Digite aqui o código de 6 dígitos, ou clique no link do e-mail. Se chegar mais de um e-mail, use sempre o último.</p>
         <label for="nv-cod">Código</label><input type="text" id="nv-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
         <p class="nv-erro">${msg}</p><button id="nv-ok">Entrar</button><button class="nv-sec" id="nv-volta">Usar outro e-mail</button>`);
       const ok = async () => {
@@ -123,7 +137,7 @@ function pedirLogin() {
       q('#nv-volta').onclick = () => passo1();
       q('#nv-cod').focus();
     };
-    passo1();
+    passo1(aviso);
   });
 }
 
@@ -196,7 +210,8 @@ export async function iniciar(exemplo) {
   };
   const falhaRede = e => !navigator.onLine || /fetch|network|Failed/i.test((e && e.message) || '');
   if (!navigator.onLine) { const r = semRede(); if (r) return r }
-  if (!session) session = await pedirLogin();
+  const aviso = erroDoLink();
+  if (!session) session = await pedirLogin(aviso);
   tela('<h1>Abrindo…</h1><p>Carregando os dados da nuvem.</p>');
   const email = (session.user.email || '').toLowerCase();
   const { data: a, error } = await sb.from('acessos').select('email,nome,nivel,loja_id').eq('email', email).maybeSingle();

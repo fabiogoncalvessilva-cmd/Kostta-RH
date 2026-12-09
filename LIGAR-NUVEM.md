@@ -32,6 +32,7 @@ Se der erro, tire um print e me mande.
    `<p>Seu código para entrar na Escala Kostta é: <b>{{ .Token }}</b></p>`
    (o `{{ .Token }}` vira o código de 6 dígitos quando o e-mail é enviado).
 6. Clique em **Save**.
+7. Faça o mesmo no modelo **Confirm signup** (é o e-mail que vai na primeira vez de cada pessoa): mesmo assunto e mesmo texto com `{{ .Token }}`, e **Save**.
 
 Observação: o Supabase gratuito envia poucos e-mails por hora. Para testar com você e a gerente de RH, basta. Antes de liberar para todas as lojas, configuramos o e-mail da empresa para fazer o envio.
 
