@@ -144,7 +144,13 @@ function base(f,d){
   return f.tSem;
 }
 function hora(s,t,d,fe){const sun=d.getDay()===0;return (fe&&fe.hor&&fe.hor[t])||s.h[t][sun?'dom':'sem']||s.h[t].sem}
-function day(s,d){
+// Descanso entre jornadas (regra das 11h): fim de uma jornada até o início da seguinte, em minutos
+const descanso=(h1,h2)=>{if(!h1||!h2)return Infinity;const a=h1.split('-'),b=h2.split('-');return 1440-hm(a[a.length-1])+hm(b[0])};
+// Horário que a pessoa tem no dia pela regra e pelos lançamentos, antes do remanejamento automático
+function plano(f,s,d){const k=key(d),fe=ferOf(k),ex=expInfo(f);if(ex&&d>ex.venc&&ex.dec==='nao')return '';if(fe&&fe.fechada)return '';
+  const code=S.occ[f.id+'|'+k]||base(f,d);if(!WORK.has(code))return '';let h=horaF(f,s,code,d,fe);const he=S.he[f.id+'|'+k];
+  if(he&&h&&he.t!==code){const p=h.split('-');if(he.ini)p[0]=he.ini;if(he.fim)p[p.length-1]=he.fim;h=p.join('-')}return h}
+function day(s,d,nivel=0){
   const k=key(d),sun=d.getDay()===0,fe=ferOf(k),fs=ativos(s.id);
   const mins=fe&&fe.fechada?{A:0,I:0,F:0}:s.min[sun?'dom':'sem'];
   const cells={},cnt={A:0,I:0,F:0};
@@ -157,11 +163,13 @@ function day(s,d){
   }
   const order=['A','F'].filter(t=>cnt[t]<(mins[t]||0)).sort((a,b)=>(b===s.prio)-(a===s.prio));
   const avail=fs.filter(f=>cells[f.id].code==='I'&&!cells[f.id].manual&&!cells[f.id].he).sort((a,b)=>(a.pri||9)-(b.pri||9));
-  const moves=[];
+  const moves=[],bloq=[];let ontem;
+  const fimOntem=f=>{if(ontem===undefined)ontem=nivel<2?day(s,addD(d,-1),nivel+1):null;return ontem?(ontem.cells[f.id]||{}).hor:plano(f,s,addD(d,-1))};
+  const pode=(f,t)=>{const h=horaF(f,s,t,d,fe),m=Math.min(descanso(fimOntem(f),h),descanso(h,plano(f,s,addD(d,1))));if(m<LIM.inter*60){bloq.push({f,t,m});return false}return true};
   for(const t of order){
     while(cnt[t]<mins[t]){
-      const pref=t==='A'?1:2,i=avail.findIndex(f=>f.pri===pref),f=avail.splice(i>=0?i:0,1)[0];
-      if(!f)break;
+      const pref=t==='A'?1:2,ok=avail.filter(f=>pode(f,t)),i=ok.findIndex(f=>f.pri===pref),f=ok[i>=0?i:0];
+      if(!f)break;avail.splice(avail.indexOf(f),1);
       const c=cells[f.id];c.code=t;c.moved=true;cnt.I--;cnt[t]++;
       const ausF=fs.filter(x=>x!==f&&(sun?x.tDom:x.tSem)===t&&!WORK.has(cells[x.id].code));
       const aus=ausF.map(x=>x.nome+' ('+LBL[cells[x.id].code].toLowerCase()+')');
@@ -172,7 +180,7 @@ function day(s,d){
   }
   for(const f of fs){const c=cells[f.id];c.hor=WORK.has(c.code)?horaF(f,s,c.code,d,fe):'';if(c.he&&c.hor){const p=c.hor.split('-');if(c.he.ini)p[0]=c.he.ini;if(c.he.fim)p[p.length-1]=c.he.fim;c.hor=p.join('-')}}
   const cov={};for(const t of TS(s))cov[t]=[cnt[t],mins[t]||0,fs.filter(f=>cells[f.id].risk&&cells[f.id].code===t).length];
-  return {k,d,sun,fe,cells,cov,moves};
+  return {k,d,sun,fe,cells,cov,moves,bloq};
 }
 const monthDays=m=>{const a=[];for(let d=new Date(m);d.getMonth()===m.getMonth();d=addD(d,1))a.push(d);return a};
 function monthStats(m,ds){
@@ -180,7 +188,7 @@ function monthStats(m,ds){
   for(const s of setoresL())for(const d of (ds||monthDays(m))){
     const r=day(s,d);moves+=r.moves.length;
     r.moves.forEach(x=>ev.push({d,s,kind:'mv',txt:x.txt,cat:x.cat,f:x.f,t:x.t}));
-    for(const t in r.cov){const [n,mi]=r.cov[t];if(n<mi){gaps++;ev.push({d,s,kind:'gap',t,n,mi,txt:`${TURNO[t]} com ${n} de ${mi} pessoas e sem intermediário disponível para cobrir.`})}}
+    for(const t in r.cov){const [n,mi]=r.cov[t];if(n<mi){gaps++;const bl=[...new Map(r.bloq.filter(b=>b.t===t).map(b=>[b.f.id,b])).values()];ev.push({d,s,kind:'gap',t,n,mi,txt:`${TURNO[t]} com ${n} de ${mi} pessoas e sem intermediário disponível para cobrir.`+(bl.length?` ${bl.map(b=>`${b.f.nome} não pôde cobrir: teria só ${fmtMin(b.m)} de descanso`).join('; ')} (mínimo ${LIM.inter}h).`:'')})}}
   }
   return {gaps,moves,ev};
 }
@@ -209,6 +217,7 @@ function violas(f,ds){
     if(j){run++;if(run>LIM.seguidos)v++;if(prev&&(1440-prev[1]+j[0])<LIM.inter*60)v++;prev=j}else{run=0;prev=null}}
   return v;
 }
+function quebras(s,days,ant){const out=[];for(const f of ativos(s.id))days.forEach((r,i)=>{const c=r.cells[f.id];if(!c||!WORK.has(c.code))return;const m=descanso(((i?days[i-1]:ant).cells[f.id]||{}).hor,c.hor);if(m<LIM.inter*60)out.push({f,d:r.d,m})});return out}
 function gapsOf(s,ds){const g=[];for(const d of ds){const r=day(s,d);for(const t in r.cov){const [n,m]=r.cov[t];if(n<m)g.push({s,d,t,n,m,k:r.k})}}return g}
 function simular(ch,fn){const prev=ch.map(([f,d])=>{const k=f.id+'|'+key(d);return [k,S.occ[k],S.he[k]]});ch.forEach(([f,d,c,he])=>{const k=f.id+'|'+key(d);if(c)S.occ[k]=c;if(he)S.he[k]=he});try{return fn()}finally{prev.reverse().forEach(([k,v,h])=>{if(v===undefined)delete S.occ[k];else S.occ[k]=v;if(h===undefined)delete S.he[k];else S.he[k]=h})}}
 function avaliar(s,ch){
@@ -336,18 +345,20 @@ V.painel=()=>{
 
 function grid(s,o={}){
   const keys=o.keys||new Set();
-  const days=perDays().map(d=>day(s,d)),fs=ativos(s.id);
+  const days=perDays().map(d=>day(s,d)),fs=ativos(s.id),ant=day(s,addD(days[0].d,-1));
+  const qb=quebras(s,days,ant);
   const hrs=['sem','dom'].map(w=>`<span><b style="color:var(--ink)">${w==='sem'?'Seg. a sáb.':'Domingo'}</b></span>`+TS(s).map(t=>`<span><span class="tag t-${t}">${t}</span>${esc(fmtH(s.h[t][w]))||'sem horário'}</span>`).join('')).join('<span style="flex-basis:100%;height:0"></span>');
   const gp={};days.forEach(r=>{for(const t in r.cov)if(r.cov[t][0]<r.cov[t][1])gp[t]=(gp[t]||0)+1});
   const mvn=days.reduce((a,r)=>a+r.moves.length,0);
   const alert=Object.keys(gp).length?`<div class="alert"><b>Quadro insuficiente:</b> ${Object.entries(gp).map(([t,n])=>`${TURNO[t].toLowerCase()} abaixo do mínimo em ${n} ${n>1?'dias':'dia'}`).join(', ')}, mesmo depois de ${mvn} remanejamentos. Sem intermediário disponível para cobrir. <a href="#relatorio">Ver relatório</a></div>`:'';
   const exps=fs.map(f=>[f,expInfo(f)]).filter(([f,e])=>e&&e.venc<=days[days.length-1].d&&e.venc>=addD(days[0].d,-1));
   const expAlert=UI.perfil!=='editor'?'':exps.map(([f,e])=>{const im=impactoExp(f);return `<div class="alert warn"><b>Experiência de ${esc(f.nome)}:</b> o prazo de ${e.etapa} dias vence em ${br(e.venc)}${e.dec==='nao'?', sem renovação. A pessoa sai da escala depois dessa data':' sem decisão. Os dias seguintes aparecem hachurados em laranja'}${im.extra>0?`; sem ela, ${im.extra} ${im.extra>1?'turnos ficam':'turno fica'} abaixo do mínimo nos 30 dias seguintes`:''}. <a href="#funcionarios">Decidir</a></div>`}).join('');
-  return `<section class="setor"><div class="shead"><h2>${esc(s.nome)}</h2><small>${fs.length} de ${s.quadro} no quadro · prioridade de cobertura: ${TURNO[s.prio]}</small></div>${alert}${expAlert}<div class="hrs">${hrs}</div>
+  const restAlert=qb.length?`<div class="alert"><b>Descanso menor que ${LIM.inter}h entre jornadas:</b> ${qb.slice(0,4).map(x=>`${esc(x.f.nome)} em ${brs(x.d)} (${fmtMin(x.m)})`).join(', ')}${qb.length>4?` e mais ${qb.length-4}`:''}. Os dias aparecem com uma faixa vermelha embaixo. Ajuste o turno ou a hora extra.</div>`:'';
+  return `<section class="setor"><div class="shead"><h2>${esc(s.nome)}</h2><small>${fs.length} de ${s.quadro} no quadro · prioridade de cobertura: ${TURNO[s.prio]}</small></div>${alert}${restAlert}${expAlert}<div class="hrs">${hrs}</div>
   <div class="scroll"><table class="g"><thead><tr><th class="nm">Funcionário</th>${days.map(r=>`<th class="d${r.sun?' sun':''}${r.fe?' fer':''}${r.k===TK?' hoje':''}${Object.values(r.cov).some(c=>c[0]<c[1])?' gd':''}"${r.fe?` data-act="fer" data-id="${r.fe.id}" title="${esc(r.fe.nome)}: ${r.fe.fechada?'loja fechada':'horário especial'}" tabindex="0"`:''}>${DOW[r.d.getDay()]}<b>${r.d.getDate()}</b></th>`).join('')}</tr></thead><tbody>
   ${TS(s).map(t=>`<tr class="cv"><th class="nm">${TURNO[t]}</th>${days.map(r=>{const [n,m]=r.cov[t];if(n>=m){const rk=r.cov[t][2];return rk&&n-rk<m?`<td class="risk" title="Em risco: experiência vence sem decisão; sem a pessoa fica ${n-rk} de ${m}">${n}/${m}</td>`:`<td>${n}/${m}</td>`}if(o.ro)return `<td class="bad">${n}/${m}!</td>`;const gid=s.id+'|'+r.k+'|'+t,sg=keys.has(gid),ul=o.ult&&o.ult.has(gid);return `<td class="bad gap${sg?'':ul?' ult':' nosug'}" data-act="gap" data-s="${s.id}" data-k="${r.k}" data-t="${t}" tabindex="0" title="${sg?'Clique para ver as sugestões de ajuste':ul?'Só com hora extra (até 1h30)':'Sem solução: falta de pessoas no quadro ou dia já passou'}">${n}/${m}</td>`}).join('')}</tr>`).join('')}
   <tr class="rod"><th class="nm" style="font-size:13px;color:var(--mut)">Rodízio no domingo</th>${days.map(r=>`<td>${r.sun?sunGroups(r.d).replace('·','<br>'):''}</td>`).join('')}</tr>
-  ${fs.map(f=>`<tr><th class="nm"><b>${esc(f.nome)}</b><small>${semDomF(f)?'Sem domingo':ROD[f.rod]} · ${esc(turNome(HOR(f.hSem))||TURNO[f.tSem])}${f.pri?' '+f.pri:''}</small></th>${days.map(r=>{const c=r.cells[f.id];const aj=S.aj[f.id+'|'+r.k];const tip=[LBL[c.code],c.risk?`Experiência de ${c.risk.etapa} dias venceu em ${br(c.risk.venc)} sem decisão`:'',c.hor?fmtH(c.hor):'',c.motivo||'',aj?'Ajuste: '+aj:c.manual?'Lançado manualmente':'',r.fe?r.fe.nome:''].filter(Boolean).join(' · ');return `<td class="c c-${c.code}${c.risk?' rk':''}${c.moved?' mv':''}${c.manual&&!aj?' man':''}${aj?' aj':''}${r.fe?' fercol':''}"${o.ro?'':' data-act="cell"'} data-f="${f.id}" data-k="${r.k}" title="${esc(tip)}">${(()=>{if(!WORK.has(c.code)||c.moved)return c.code;const H=HOR(r.sun?f.hDom:f.hSem);return H&&H.turno===c.code?esc(TUR(H.turnoId).sigla):c.code})()}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${days.length+1}" class="mut" style="text-align:left;padding:14px 0">Nenhum funcionário ativo neste setor.</td></tr>`}
+  ${fs.map(f=>`<tr><th class="nm"><b>${esc(f.nome)}</b><small>${semDomF(f)?'Sem domingo':ROD[f.rod]} · ${esc(turNome(HOR(f.hSem))||TURNO[f.tSem])}${f.pri?' '+f.pri:''}</small></th>${days.map((r,i)=>{const c=r.cells[f.id];const aj=S.aj[f.id+'|'+r.k];const dsc=WORK.has(c.code)?descanso(((i?days[i-1]:ant).cells[f.id]||{}).hor,c.hor):Infinity,rq=dsc<LIM.inter*60;const tip=[rq?`Descanso de ${fmtMin(dsc)} desde a jornada anterior: menor que ${LIM.inter}h`:'',LBL[c.code],c.risk?`Experiência de ${c.risk.etapa} dias venceu em ${br(c.risk.venc)} sem decisão`:'',c.hor?fmtH(c.hor):'',c.motivo||'',aj?'Ajuste: '+aj:c.manual?'Lançado manualmente':'',r.fe?r.fe.nome:''].filter(Boolean).join(' · ');return `<td class="c c-${c.code}${c.risk?' rk':''}${c.moved?' mv':''}${c.manual&&!aj?' man':''}${aj?' aj':''}${rq?' rest':''}${r.fe?' fercol':''}"${o.ro?'':' data-act="cell"'} data-f="${f.id}" data-k="${r.k}" title="${esc(tip)}">${(()=>{if(!WORK.has(c.code)||c.moved)return c.code;const H=HOR(r.sun?f.hDom:f.hSem);return H&&H.turno===c.code?esc(TUR(H.turnoId).sigla):c.code})()}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${days.length+1}" class="mut" style="text-align:left;padding:14px 0">Nenhum funcionário ativo neste setor.</td></tr>`}
   </tbody></table></div></section>`;
 }
 V.escala=()=>{
@@ -362,10 +373,10 @@ V.escala=()=>{
   <div class="st ${v.st==='ok'?'done':''}"><span>3</span><div><b>Finalizar e entregar</b><small>${esc(v.txt)}</small></div></div></div>
   <div class="ctl asst" data-edit>${RA.com?`<button class="btn red" data-act="todas">Aplicar as ${RA.com} sugestões</button>`:''}<button class="btn ghost" data-act="quadro">Analisar folgas fixas e quadro</button><button class="btn" data-act="finalizar">Finalizar escala de ${MES[UI.mes.getMonth()]}</button></div>
   ${aj.length?`<details class="aj"><summary>Ajustes aplicados neste mês (${aj.length})</summary><ul class="list">${aj.map(a=>`<li><span>${esc(a.setor)}</span><span>${esc(a.txt)}${['he','dobra'].includes(a.tipo)?' <span class="tag t-bad">custo</span>':''}${a.aviso?` <span class="tag t-mut">comunicar até ${br(a.aviso)}</span>`:''} <button class="link" data-act="desfazer" data-id="${a.id}" data-edit>Desfazer</button></span></li>`).join('')}</ul><button class="link" data-act="desfazertudo" data-edit>Desfazer todos os ajustes do mês</button></details>`:''}
-  <p class="regras">Regras das sugestões: escala 5×2 e rodízio de domingo mantidos, mínimos sem alteração, 11 horas entre jornadas, no máximo 6 dias seguidos, troca de folga só na mesma semana e comunicada com 2 dias de antecedência, troca de turno de preferência pelo intermediário, sem empréstimo entre setores. Hora extra (até 1h30 por dia, na nova carga horária) só aparece quando nenhuma troca resolve. Trabalho no dia de folga nunca é sugerido. Células com contorno tracejado são ajustes aplicados.</p>`:'';
+  <p class="regras">Regras das sugestões: escala 5×2 e rodízio de domingo mantidos, mínimos sem alteração, 11 horas entre jornadas (contando hora extra e remanejamento; o intermediário que fecha não abre no dia seguinte), no máximo 6 dias seguidos, troca de folga só na mesma semana e comunicada com 2 dias de antecedência, troca de turno de preferência pelo intermediário, sem empréstimo entre setores. Hora extra (até 1h30 por dia, na nova carga horária) só aparece quando nenhuma troca resolve. Trabalho no dia de folga nunca é sugerido. Células com contorno tracejado são ajustes aplicados.</p>`:'';
   return `<div class="head"><div><h1>Escala 5×2 ${perDe()}</h1><p>Gerada pelas regras de folga semanal, compensatória e rodízio de domingo (referência ${br(S.ref)}). ${UI.perfil==='editor'?'Clique num número vermelho da cobertura para ver como cobrir o turno, ou numa célula para lançar falta, atestado, férias ou troca.':''}</p></div>
   <div class="ctl"><label class="mut" for="fsetor" style="font-size:14px">Setor</label><select id="fsetor">${optSet(UI.setor,'Todos os setores')}</select>${perNav()}</div></div>
-  <div class="legend">${['A','I','F'].map(t=>`<span><i class="c-${t}">${t}</i>${TURNO[t]}</span>`).join('')}<span><i class="c-FS">FS</i>Folga semanal</span><span><i class="c-FC">FC</i>Compensatória</span><span><i class="c-FD">FD</i>Domingo de folga</span><span><i class="c-FA">FA</i>Falta</span><span><i class="c-AT">AT</i>Atestado</span><span><i class="c-FE">FE</i>Férias</span><span><i class="c-I mv" style="box-shadow:inset -7px 7px 0 -3px var(--red)">A</i>Remanejado</span><span><i style="background:var(--red);color:#fff">25</i>Feriado</span></div>
+  <div class="legend">${['A','I','F'].map(t=>`<span><i class="c-${t}">${t}</i>${TURNO[t]}</span>`).join('')}<span><i class="c-FS">FS</i>Folga semanal</span><span><i class="c-FC">FC</i>Compensatória</span><span><i class="c-FD">FD</i>Domingo de folga</span><span><i class="c-FA">FA</i>Falta</span><span><i class="c-AT">AT</i>Atestado</span><span><i class="c-FE">FE</i>Férias</span><span><i class="c-I mv" style="box-shadow:inset -7px 7px 0 -3px var(--red)">A</i>Remanejado</span><span><i style="background:var(--red);color:#fff">25</i>Feriado</span><span><i class="c-A" style="background-image:linear-gradient(var(--red),var(--red));background-size:100% 4px;background-position:bottom;background-repeat:no-repeat">A</i>Descanso &lt; 11h</span></div>
   ${asst}
   ${ss.map(x=>grid(x,{keys:RA.keys,ult:RA.ult})).join('')||'<div class="empty">Cadastre setores para gerar a escala.</div>'}
   <div class="events"><section><h2>Remanejamentos automáticos (${evs.filter(e=>e.kind==='mv').length})</h2><ul class="list">${evs.filter(e=>e.kind==='mv').map(li).join('')||'<li>Nenhum neste mês.</li>'}</ul></section>
@@ -679,7 +690,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
-const SOBRE={nome:'App',ver:'0.28',data:'09/12/2026',base:'Protótipo v23',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const SOBRE={nome:'App',ver:'0.29',data:'10/12/2026',base:'Protótipo v24',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
 function dlgSobre(){open(`<div class="sobre"><img src="${$('.brand img').src}" alt=""><h2>Kostta RH</h2><p>Mercado Kostta</p><p class="ver">${SOBRE.nome==='App'?'Versão':'Protótipo'} ${SOBRE.ver} · ${SOBRE.data}</p></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;
@@ -698,7 +709,9 @@ function dlgCell(fid,k){
     if(v==='auto')delete S.occ[fid+'|'+k];else S.occ[fid+'|'+k]=v;
     let extra='';const o=v==='FS'?oFS:v==='FC'?oFC:null;
     if(o&&dlg.querySelector('#mvf')?.checked){const ko=fid+'|'+key(o);S.occ[ko]=f.tSem;extra=` e passou a trabalhar em ${br(o)} (${TURNO[f.tSem].toLowerCase()})`}
-    log(v==='auto'?`Voltou ${f.nome} à regra em ${br(d)}`:['FS','FC'].includes(v)?`Moveu a ${LBL[v].toLowerCase()} de ${f.nome} para ${br(d)}${extra}`:`Lançou ${LBL[v].toLowerCase()} para ${f.nome} em ${br(d)}`);return true};
+    log(v==='auto'?`Voltou ${f.nome} à regra em ${br(d)}`:['FS','FC'].includes(v)?`Moveu a ${LBL[v].toLowerCase()} de ${f.nome} para ${br(d)}${extra}`:`Lançou ${LBL[v].toLowerCase()} para ${f.nome} em ${br(d)}`);
+    {const st=setor(f.setorId),rs=[-1,0,1,2].map(i=>day(st,addD(d,i))),q=quebras(st,rs.slice(1),rs[0]).filter(x=>x.f===f);if(q.length)setTimeout(()=>toast(`Atenção: ${f.nome} fica com ${fmtMin(q[0].m)} de descanso antes de ${brs(q[0].d)}, menos que ${LIM.inter}h.`),50)}
+    return true};
 }
 const selHor=(idn,sid,v,w)=>{const st=setor(sid),ts=st?['A','I','F'].filter(t=>st.hor&&st.hor[t]):[];const hs=horL().filter(h=>ts.includes(h.turno)&&!(w==='dom'&&h.semDom));
   return `<select id="${idn}">${hs.length?'':'<option value="">Nenhum horário no setor</option>'}${hs.map(h=>`<option value="${h.id}"${h.id===v?' selected':''}>${esc((h.nome.startsWith(turNome(h))?'':turNome(h)+' · ')+h.nome+' ('+((x=>ini(x)+' às '+x.split('-').pop())(w==='dom'&&h.dom?h.dom:h.sem))+')')}</option>`).join('')}</select>`};
