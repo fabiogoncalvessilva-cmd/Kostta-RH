@@ -8,7 +8,7 @@ import { SUPABASE_URL, SUPABASE_CHAVE } from './config.js';
 const CACHE = 'kostta-rh-v1';
 const NIVEL_PERFIL = { rh: 'editor', dir: 'diretoria', ger: 'gerente' };
 const REDE = ['lojas', 'ref', 'fer', 'turnos', 'contatos', 'evSeed'];
-const POR_COLAB = ['occ', 'he', 'aj']; // chaves "idColaborador|data"
+const POR_COLAB = ['occ', 'he', 'aj', 'hdia']; // chaves "idColaborador|data"
 const FORA = ['usuarios', 'loja'];      // acessos vão para a tabela; loja é a escolha da tela
 
 // Aberto pelo link de "Esqueci minha senha"? (o Supabase limpa o endereço logo depois)
