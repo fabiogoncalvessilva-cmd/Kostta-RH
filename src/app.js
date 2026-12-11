@@ -409,10 +409,10 @@ function dlgSalvar(depois){
 }
 function selo(){const v=versao();return v.st==='ok'?`Versão ${v.last.n} · finalizada em ${v.last.t}`:'Rascunho, não finalizada'}
 function folhaSetor(s){
-  const fs=ativos(s.id),days=perDays().map(d=>day(s,d)),L=loja(),last=days[days.length-1].d;
+  const fs=ativos(s.id),days=perDays().map(d=>day(s,d)),L=loja(),last=days[days.length-1].d,ant=day(s,addD(days[0].d,-1));
   return `<div class="sheet pb"><h2>Escala de trabalho · ${esc(s.nome)}</h2><p class="mut" style="margin:4px 0 14px">Kostta ${esc(L.nome)} · ${br(days[0].d)} a ${br(last)} · ${selo()}</p>
   <div class="scroll"><table><thead><tr><th>Data</th><th>Dia</th>${fs.map(f=>`<th>${esc(f.nome)}</th>`).join('')}</tr></thead><tbody>
-  ${days.map(r=>`<tr class="${r.fe?'ferrow':r.sun?'sunrow':''}"><td class="nw">${br(r.d)}${r.fe?`<br><b style="color:var(--red)">${esc(r.fe.nome)}</b>`:''}</td><td>${DOW[r.d.getDay()]}</td>${fs.map(f=>{const c=r.cells[f.id];return WORK.has(c.code)?`<td>${c.hor.split('-').reduce((a,v,i,arr)=>i%2?a:a+`<span class="h">${v} às ${arr[i+1]||''}</span>`,'')}${c.moved?'<span class="h" style="color:var(--red);font-size:12px">remanejado</span>':''}${S.aj[f.id+'|'+r.k]?'<span class="h" style="color:var(--red);font-size:12px">ajustado</span>':''}</td>`:`<td class="off">${LBL[c.code]}</td>`}).join('')}</tr>`).join('')}
+  ${days.map((r,i)=>`<tr class="${r.fe?'ferrow':r.sun?'sunrow':''}"><td class="nw">${br(r.d)}${r.fe?`<br><b style="color:var(--red)">${esc(r.fe.nome)}</b>`:''}</td><td>${DOW[r.d.getDay()]}</td>${fs.map(f=>{const c=r.cells[f.id];return WORK.has(c.code)?`<td>${c.hor.split('-').reduce((a,v,i,arr)=>i%2?a:a+`<span class="h">${v} às ${arr[i+1]||''}</span>`,'')}${c.moved?'<span class="h" style="color:var(--red);font-size:12px">remanejado</span>':''}${S.aj[f.id+'|'+r.k]?'<span class="h" style="color:var(--red);font-size:12px">ajustado</span>':''}${(m=>m<LIM.inter*60?`<span class="h" style="color:var(--red);font-size:12px;font-weight:700">descanso de ${fmtMin(m)} (mín. ${LIM.inter}h)</span>`:'')(descanso(((i?days[i-1]:ant).cells[f.id]||{}).hor,c.hor))}</td>`:`<td class="off">${LBL[c.code]}</td>`}).join('')}</tr>`).join('')}
   </tbody></table></div></div>`;
 }
 function folhaColab(f){
@@ -420,6 +420,7 @@ function folhaColab(f){
   const cells=ds.map(d=>{const r=day(s,d),c=r.cells[f.id],w=WORK.has(c.code),aj=S.aj[f.id+'|'+r.k];
     if(w){trab++;if(d.getDay()===0)dom++}else fol++;if(r.fe)fer++;
     if(c.moved)notas.push(`${DOW[d.getDay()]} ${brs(d)}: remanejado ${NA[c.code]} (${c.motivo.split(', cobrindo')[1]?'cobrindo'+c.motivo.split(', cobrindo')[1]:'cobertura do turno'})`);
+    if(w){const m=descanso((day(s,addD(d,-1)).cells[f.id]||{}).hor,c.hor);if(m<LIM.inter*60)notas.push(`${DOW[d.getDay()]} ${brs(d)}: descanso de ${fmtMin(m)} desde a jornada anterior, menor que ${LIM.inter}h. Ajustar.`)}
     if(aj)notas.push(`${DOW[d.getDay()]} ${brs(d)}: ajuste na escala. ${aj}`);if(c.he)notas.push(`${DOW[d.getDay()]} ${brs(d)}: hora extra de ${fmtMin(c.he.min)}.`);
     const hh=w?c.hor.split('-').reduce((a,v,i,arr)=>i%2?a:a+`<span class="hh">${v}–${arr[i+1]||''}</span>`,''):'';
     return `<div class="${w?'k-'+c.code:'o'}"><b>${d.getDate()}</b><span class="lb"><span class="full">${w?TURNO[c.code]:LBL[c.code]}</span><span class="cod">${c.code}</span></span>${hh}${r.fe?`<span class="fn">${esc(r.fe.nome)}</span>`:''}${c.moved||aj?'<span class="nt">alterado</span>':''}</div>`});
@@ -551,6 +552,7 @@ V.relatorio=()=>{
   return `<div class="head"><div><h1>Remanejamentos e cobertura ${perDe()}</h1><p>Para embasar as decisões de RH e Diretoria sobre o quadro: quantas vezes cada setor precisou mover intermediários, por qual motivo, e onde nem assim o mínimo foi atingido.</p></div>
   <div class="ctl">${perNav()}<button class="btn ghost" data-act="copiar">Copiar resumo</button><button class="btn" data-act="zaprel">Enviar por WhatsApp</button></div></div>
   <div class="kpis"><div class="kpi"><b>${mv.length}</b><span>Remanejamentos</span></div><div class="kpi"><b>${mv.filter(e=>e.cat==='folga').length}</b><span>Por folga regular</span></div><div class="kpi"><b>${mv.filter(e=>e.cat==='aus').length}</b><span>Por falta, atestado ou férias</span></div><div class="kpi${gp.length?' bad':''}"><b>${gp.length}</b><span>Turnos descobertos</span></div><div class="kpi"><b>${S.ajustes.filter(a=>a.lojaId===S.loja&&perMeses().includes(a.mes)&&['he','dobra'].includes(a.tipo)).length}</b><span>Horas extras</span></div></div>
+  ${(()=>{const ds=perDays(),q=ss.flatMap(s=>quebras(s,ds.map(d=>day(s,d)),day(s,addD(ds[0],-1))).map(x=>({...x,s})));return q.length?`<div class="alert"><b>Descanso menor que ${LIM.inter}h entre jornadas (${q.length}):</b> ${q.slice(0,8).map(x=>`${esc(x.f.nome)} (${esc(x.s.nome)}) em ${brs(x.d)}, ${fmtMin(x.m)}`).join('; ')}${q.length>8?` e mais ${q.length-8}`:''}. Ajuste na Escala do mês com um horário especial no dia.</div>`:''})()}
   <h2>Por setor</h2><div class="scroll" style="margin:10px 0 32px"><table class="stack"><thead><tr><th>Setor</th><th class="num">Quadro</th><th class="num">Remanejamentos</th><th class="num">Por folga</th><th class="num">Por ausência</th><th class="num">Turnos descobertos</th><th>Leitura</th></tr></thead><tbody>
   ${linhas.map(l=>`<tr><td data-l="Setor"><b>${esc(l.s.nome)}</b></td><td class="num" data-l="Quadro">${ativos(l.s.id).length}/${l.s.quadro}</td><td class="num" data-l="Remanejamentos">${l.m.length}</td><td class="num" data-l="Por folga">${l.folga}</td><td class="num" data-l="Por ausência">${l.aus}</td><td class="num" data-l="Turnos descobertos">${l.g.length?`<span class="tag t-bad">${l.g.length}</span>`:'0'}</td><td data-l="Leitura"${l.g.length?' style="color:var(--red);font-weight:600"':''}>${esc(l.leitura)}</td></tr>`).join('')}
   </tbody></table></div>
@@ -689,7 +691,7 @@ const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearT
 const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const days6=[1,2,3,4,5,6].map(i=>[i,DOWL[i]]),turnos=Object.entries(TURNO);
 const val=id=>dlg.querySelector('#'+id).value.trim();
-const SOBRE={nome:'App',ver:'0.30',data:'11/12/2026',base:'Protótipo v25',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
+const SOBRE={nome:'App',ver:'0.31',data:'11/12/2026',base:'Protótipo v26',onde:'Na nuvem do RH Kostta (Supabase). Cada alteração é salva em segundos, e as versões anteriores ficam guardadas.'};
 function dlgSobre(){open(`<div class="sobre"><img src="${$('.brand img').src}" alt=""><h2>Kostta RH</h2><p>Mercado Kostta</p><p class="ver">${SOBRE.nome==='App'?'Versão':'Protótipo'} ${SOBRE.ver} · ${SOBRE.data}</p></div><div class="acts"><button class="btn" data-act="close">Fechar</button></div>`)}
 const acts=(extra='',lab='Salvar')=>`<p class="err" id="err"></p><div class="acts">${extra}<button class="btn ghost" data-act="close">Cancelar</button><button class="btn" data-act="ok">${lab}</button></div>`;
 let onOk=null;
